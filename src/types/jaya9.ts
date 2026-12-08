@@ -16,7 +16,14 @@ export type DrawerNavId =
   | 'promotions'
   | 'referral';
 
-export type GameModeType = 'crash' | 'cricket' | 'wheel' | 'slot' | 'table';
+export type GameModeType =
+  | 'crash'
+  | 'cricket'
+  | 'wheel'
+  | 'slot'
+  | 'table'
+  | 'mines'
+  | 'plinko';
 
 export interface GameItem {
   id: string;
@@ -25,6 +32,7 @@ export interface GameItem {
   categories: CategoryId[];
   isHot?: boolean;
   image?: string;
+  artKey?: string;
   accentFrom: string;
   accentTo: string;
   mode: GameModeType;

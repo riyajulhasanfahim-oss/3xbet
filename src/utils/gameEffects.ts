@@ -19,7 +19,7 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-export type ArcadeSoundType = 'chip' | 'spin' | 'win' | 'bigwin' | 'laser' | 'card' | 'cashout';
+export type ArcadeSoundType = 'chip' | 'spin' | 'win' | 'bigwin' | 'laser' | 'card' | 'cashout' | 'crash';
 
 export function playArcadeSound(type: ArcadeSoundType, muted = false): void {
   if (muted) return;
@@ -84,6 +84,10 @@ export function playArcadeSound(type: ArcadeSoundType, muted = false): void {
       playTone(659.25, 783.99, 0.12, 0.08, 'triangle', 0.09);
       playTone(783.99, 1046.5, 0.15, 0.16, 'triangle', 0.09);
       playTone(1046.5, 1318.5, 0.28, 0.25, 'sine', 0.1);
+      break;
+    case 'crash':
+      playTone(260, 75, 0.24, 0, 'sawtooth', 0.09);
+      playTone(180, 55, 0.28, 0.05, 'triangle', 0.08);
       break;
   }
 }

@@ -65,8 +65,8 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('017');
   const [password, setPassword] = useState('');
-  const [depositAmount, setDepositAmount] = useState(1000);
-  const [withdrawAmount, setWithdrawAmount] = useState(500);
+  const [depositAmount, setDepositAmount] = useState(100);
+  const [withdrawAmount, setWithdrawAmount] = useState(100);
   const [channel, setChannel] = useState<WalletTransaction['channel']>('Nagad');
   const [trxId, setTrxId] = useState('');
   const [withdrawAccount, setWithdrawAccount] = useState('017');
@@ -133,7 +133,12 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 
   const handleDepositSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (depositAmount < 200) return;
+    if (depositAmount < 100) {
+      setFeedback(
+        language === 'bn' ? 'সর্বনিম্ন আমানত ১০০ টাকা।' : 'Minimum deposit is ৳100.'
+      );
+      return;
+    }
     const finalTrx = trxId.trim() || `TXN${Math.floor(100000 + Math.random() * 899999)}`;
     onDepositSuccess(depositAmount, bonusTotal, channel, finalTrx);
     setTrxId('');
@@ -146,9 +151,9 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 
   const handleWithdrawSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (withdrawAmount < 500) {
+    if (withdrawAmount < 100) {
       setFeedback(
-        language === 'bn' ? 'সর্বনিম্ন উত্তোলন ৫০০ টাকা।' : 'Minimum withdrawal is ৳500.'
+        language === 'bn' ? 'সর্বনিম্ন উত্তোলন ১০০ টাকা।' : 'Minimum withdrawal is ৳100.'
       );
       return;
     }
@@ -394,7 +399,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                   {language === 'bn' ? 'ডিপোজিট পরিমাণ (৳)' : 'Deposit Amount (৳)'}
                 </label>
                 <div className="grid grid-cols-4 gap-2 mb-2">
-                  {[200, 500, 1000, 5000].map((amt) => (
+                  {[100, 500, 1000, 5000].map((amt) => (
                     <button
                       key={amt}
                       type="button"
@@ -411,7 +416,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                 </div>
                 <input
                   type="number"
-                  min={200}
+                  min={100}
                   max={50000}
                   value={depositAmount}
                   onChange={(e) => setDepositAmount(Number(e.target.value) || 0)}
@@ -497,8 +502,8 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                 </label>
                 <input
                   type="number"
-                  min={500}
-                  max={Math.max(500, balance)}
+                  min={100}
+                  max={Math.max(100, balance)}
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(Number(e.target.value) || 0)}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-display font-bold tabular-nums focus:outline-none focus:border-[#2D328C]"

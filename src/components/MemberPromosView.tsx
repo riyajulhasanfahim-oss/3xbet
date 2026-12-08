@@ -35,12 +35,12 @@ const PROMO_LIST: PromoCardItem[] = [
     badgeTopEn: '350% WELCOME BONUS',
     rateHighlight: '350%',
     rolloverBn: 'এই সীমিত সুযোগ মিস করবেন না!!!',
-    rolloverEn: 'Minimum Deposit ৳300',
+    rolloverEn: 'Minimum Deposit ৳100',
     countdown: '388 D 10 H',
     detailsBn:
-      'নতুন নিবন্ধিত সদস্যদের প্রথম ডিপোজিটে ৩৫০% পর্যন্ত বোনাস! নগদ বা বিকাশে সর্বনিম্ন ৩০০ টাকা জমা দিয়ে স্লট ও লাইভ গেমে ব্যবহার করুন।',
+      'নতুন নিবন্ধিত সদস্যদের প্রথম ডিপোজিটে ৩৫০% পর্যন্ত বোনাস! নগদ বা বিকাশে সর্বনিম্ন ১০০ টাকা জমা দিয়ে স্লট ও লাইভ গেমে ব্যবহার করুন।',
     detailsEn:
-      'Up to 350% bonus on your first deposit after registration! Minimum deposit ৳300 via Nagad or bKash.',
+      'Up to 350% bonus on your first deposit after registration! Minimum deposit ৳100 via Nagad or bKash.',
   },
   {
     id: 'slot-12',

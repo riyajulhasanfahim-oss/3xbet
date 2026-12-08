@@ -8,7 +8,9 @@ import { FunkyTimeGameView } from './games/FunkyTimeGameView';
 import { LightningSlotView } from './games/LightningSlotView';
 import { LiveBaccaratCardView } from './games/LiveBaccaratCardView';
 import { MegaWheelGameView } from './games/MegaWheelGameView';
+import { MinesArcadeGameView } from './games/MinesArcadeGameView';
 import { MoneyComingGameView } from './games/MoneyComingGameView';
+import { PlinkoKenoGameView } from './games/PlinkoKenoGameView';
 import { SuperAceGameView } from './games/SuperAceGameView';
 
 interface GamePlayModalProps {
@@ -31,6 +33,32 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
   if (!game) return null;
 
   const renderGameView = () => {
+    if (game.mode === 'mines') {
+      return (
+        <MinesArcadeGameView
+          game={game}
+          language={language}
+          balance={balance}
+          onUpdateBalance={onUpdateBalance}
+          onOpenDeposit={onOpenDeposit}
+          onClose={onClose}
+        />
+      );
+    }
+
+    if (game.mode === 'plinko') {
+      return (
+        <PlinkoKenoGameView
+          game={game}
+          language={language}
+          balance={balance}
+          onUpdateBalance={onUpdateBalance}
+          onOpenDeposit={onOpenDeposit}
+          onClose={onClose}
+        />
+      );
+    }
+
     if (game.id === 'aviator-studio' || game.mode === 'crash') {
       return (
         <AviatorGameView
@@ -145,7 +173,7 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
       );
     }
 
-    // Illuminated Lightning Cluster Slot (Gates of Olympus, Sugar Rush, Boxing King, Fortune Gems)
+    // Illuminated Lightning Cluster Slot (Gates of Olympus, Sugar Rush, Boxing King, Fortune Gems, PG Soft, Hacksaw, FA CHAI)
     return (
       <LightningSlotView
         game={game}

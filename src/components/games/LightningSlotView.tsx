@@ -13,7 +13,14 @@ interface LightningSlotViewProps {
   onClose: () => void;
 }
 
-const GEM_POOL = [
+interface SymbolMeta {
+  id: string;
+  glyph: string;
+  glow: string;
+  value: number;
+}
+
+const GEM_POOL: SymbolMeta[] = [
   { id: 'crown', glyph: '👑', glow: 'from-amber-300 via-amber-400 to-yellow-600', value: 4.5 },
   { id: 'ruby', glyph: '♦', glow: 'from-rose-400 via-rose-500 to-red-700', value: 3 },
   { id: 'sapphire', glyph: '💎', glow: 'from-cyan-300 via-cyan-400 to-blue-600', value: 2.5 },
@@ -21,6 +28,51 @@ const GEM_POOL = [
   { id: 'bolt', glyph: '⚡', glow: 'from-violet-300 via-violet-400 to-purple-700', value: 5 },
   { id: 'star', glyph: '★', glow: 'from-fuchsia-300 via-fuchsia-400 to-pink-600', value: 1.5 },
 ];
+
+function getThemeSymbols(game: GameItem): SymbolMeta[] {
+  const id = game.id.toLowerCase();
+  if (id.includes('tiger') || id.includes('rabbit') || id.includes('neko') || id.includes('caishen') || id.includes('chinese')) {
+    return [
+      { id: 'wild', glyph: '🐯', glow: 'from-amber-300 via-orange-400 to-red-600', value: 5 },
+      { id: 'ingot', glyph: '🪙', glow: 'from-yellow-300 via-amber-400 to-yellow-700', value: 4 },
+      { id: 'envelope', glyph: '🧧', glow: 'from-rose-400 via-red-500 to-rose-800', value: 3 },
+      { id: 'jade', glyph: '🏮', glow: 'from-red-400 via-orange-500 to-amber-700', value: 2.5 },
+      { id: 'lucky', glyph: '🍊', glow: 'from-orange-300 via-amber-500 to-orange-700', value: 2 },
+      { id: 'bell', glyph: '🔔', glow: 'from-emerald-300 via-teal-400 to-emerald-700', value: 1.8 },
+    ];
+  }
+  if (id.includes('mahjong')) {
+    return [
+      { id: 'fa', glyph: '🀅', glow: 'from-emerald-300 via-green-400 to-emerald-700', value: 5 },
+      { id: 'zhong', glyph: '🀄', glow: 'from-rose-400 via-red-500 to-red-800', value: 4 },
+      { id: 'bai', glyph: '🀆', glow: 'from-sky-300 via-blue-400 to-indigo-700', value: 3 },
+      { id: 'ingot', glyph: '🪙', glow: 'from-amber-300 via-yellow-400 to-amber-700', value: 2.5 },
+      { id: 'bamboo', glyph: '🎋', glow: 'from-lime-300 via-emerald-400 to-green-700', value: 2 },
+      { id: 'circle', glyph: '⭕', glow: 'from-amber-400 via-orange-500 to-red-700', value: 1.5 },
+    ];
+  }
+  if (id.includes('sugar') || id.includes('bonanza') || id.includes('candy') || id.includes('starlight')) {
+    return [
+      { id: 'lolli', glyph: '🍭', glow: 'from-pink-300 via-fuchsia-400 to-pink-700', value: 5 },
+      { id: 'heart', glyph: '💖', glow: 'from-rose-300 via-pink-400 to-rose-600', value: 4 },
+      { id: 'candy', glyph: '🍬', glow: 'from-cyan-300 via-sky-400 to-blue-600', value: 3 },
+      { id: 'grape', glyph: '🍇', glow: 'from-purple-300 via-violet-400 to-purple-700', value: 2.5 },
+      { id: 'melon', glyph: '🍉', glow: 'from-emerald-300 via-green-400 to-emerald-700', value: 2 },
+      { id: 'berry', glyph: '🍓', glow: 'from-red-300 via-rose-400 to-red-600', value: 1.8 },
+    ];
+  }
+  if (id.includes('wanted') || id.includes('bandit') || id.includes('aztec') || id.includes('empire')) {
+    return [
+      { id: 'idol', glyph: '🗿', glow: 'from-amber-300 via-yellow-400 to-amber-700', value: 5 },
+      { id: 'star', glyph: '🤠', glow: 'from-orange-300 via-amber-500 to-red-700', value: 4 },
+      { id: 'skull', glyph: '💀', glow: 'from-slate-200 via-slate-400 to-slate-700', value: 3 },
+      { id: 'sun', glyph: '☀️', glow: 'from-yellow-300 via-orange-400 to-red-600', value: 2.5 },
+      { id: 'gem', glyph: '💎', glow: 'from-cyan-300 via-teal-400 to-emerald-700', value: 2 },
+      { id: 'bag', glyph: '💰', glow: 'from-emerald-300 via-green-400 to-green-700', value: 1.8 },
+    ];
+  }
+  return GEM_POOL;
+}
 
 export const LightningSlotView: React.FC<LightningSlotViewProps> = ({
   game,
@@ -30,9 +82,10 @@ export const LightningSlotView: React.FC<LightningSlotViewProps> = ({
   onOpenDeposit,
   onClose,
 }) => {
+  const symbolPool = getThemeSymbols(game);
   const [bet, setBet] = useState(20);
   const [grid, setGrid] = useState(() =>
-    Array.from({ length: 15 }, (_, i) => GEM_POOL[i % GEM_POOL.length])
+    Array.from({ length: 15 }, (_, i) => symbolPool[i % symbolPool.length])
   );
   const [orbMult, setOrbMult] = useState<number>(1);
   const [spinning, setSpinning] = useState(false);
@@ -58,12 +111,12 @@ export const LightningSlotView: React.FC<LightningSlotViewProps> = ({
     window.setTimeout(() => {
       const nextGrid = Array.from(
         { length: 15 },
-        () => GEM_POOL[Math.floor(Math.random() * GEM_POOL.length)]
+        () => symbolPool[Math.floor(Math.random() * symbolPool.length)]
       );
       setGrid(nextGrid);
       setSpinning(false);
 
-      // Count cluster frequencies (Gates of Olympus style cluster pays)
+      // Count cluster frequencies (Gates of Olympus / PG Soft style cluster pays)
       const counts: Record<string, number> = {};
       nextGrid.forEach((g) => {
         counts[g.id] = (counts[g.id] || 0) + 1;
@@ -75,7 +128,7 @@ export const LightningSlotView: React.FC<LightningSlotViewProps> = ({
       setOrbMult(hitMult);
 
       if (best && best[1] >= 4) {
-        const gemMeta = GEM_POOL.find((g) => g.id === best[0])!;
+        const gemMeta = symbolPool.find((g) => g.id === best[0])!;
         const win = Math.round(bet * gemMeta.value * (best[1] - 2) * hitMult);
         setWinningId(gemMeta.id);
         onUpdateBalance(win);

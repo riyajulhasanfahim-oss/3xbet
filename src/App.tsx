@@ -78,6 +78,7 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<CategoryId>('hot');
   const [drawerActiveNav, setDrawerActiveNav] = useState<DrawerNavId>('home');
+  const [selectedProvider, setSelectedProvider] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Member View & Gating State
@@ -131,17 +132,33 @@ export default function App() {
   const demoBalance = session ? session.balance : 1500;
   const unreadInboxCount = (session?.inboxMessages || []).filter((m) => !m.read).length;
 
+  useEffect(() => {
+    setSelectedProvider('all');
+  }, [activeCategory]);
+
+  const availableProviders = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const game of GAMES_CATALOG) {
+      if (game.categories.includes(activeCategory)) {
+        counts.set(game.provider, (counts.get(game.provider) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
+  }, [activeCategory]);
+
   const filteredGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return GAMES_CATALOG.filter((game) => {
       const matchesCat = game.categories.includes(activeCategory);
+      const matchesProvider =
+        selectedProvider === 'all' || game.provider === selectedProvider;
       const matchesQuery =
         !q ||
         game.title.toLowerCase().includes(q) ||
         game.provider.toLowerCase().includes(q);
-      return matchesCat && matchesQuery;
+      return matchesCat && matchesProvider && matchesQuery;
     });
-  }, [activeCategory, searchQuery]);
+  }, [activeCategory, selectedProvider, searchQuery]);
 
   const toggleLanguage = () => {
     setLanguage((prev) => (prev === 'bn' ? 'en' : 'bn'));
@@ -796,6 +813,47 @@ export default function App() {
                 )}
               </div>
             </div>
+
+            {/* KU9-style Provider Filter Bar */}
+            {availableProviders.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5 mb-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedProvider('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                    selectedProvider === 'all'
+                      ? 'bg-[#2D328C] text-white border-[#2D328C] shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-[#2D328C]/50'
+                  }`}
+                >
+                  {language === 'bn' ? 'সব প্রোভাইডার' : 'All Providers'}
+                </button>
+                {availableProviders.map((prov) => {
+                  const active = selectedProvider === prov.name;
+                  return (
+                    <button
+                      key={prov.name}
+                      type="button"
+                      onClick={() => setSelectedProvider(prov.name)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors flex items-center gap-1.5 ${
+                        active
+                          ? 'bg-[#ED6E0A] text-white border-[#ED6E0A] shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-[#ED6E0A]/60 hover:text-[#ED6E0A]'
+                      }`}
+                    >
+                      <span>{prov.name}</span>
+                      <span
+                        className={`text-[10px] tabular-nums ${
+                          active ? 'text-white/90' : 'text-slate-400'
+                        }`}
+                      >
+                        {prov.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <GameGrid
               games={filteredGames}
