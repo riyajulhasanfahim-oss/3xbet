@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { RotateCw, X, Zap } from 'lucide-react';
 import { GameItem, Language } from '../../types/jaya9';
+import { playArcadeSound } from '../../utils/gameEffects';
+import { MarqueeBulbRing, SoundToggleButton, WinBurstBanner } from './ArcadeEffects';
 
 interface MoneyComingGameViewProps {
   game: GameItem;
@@ -35,7 +37,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
   onUpdateBalance,
   onClose,
 }) => {
-  const [betIndex, setBetIndex] = useState(2); // Default Bet 10
+  const [betIndex, setBetIndex] = useState(2);
   const [reels, setReels] = useState<[string, string, string, string]>(['10', '1', '5', '2x WIN']);
   const [isSpinning, setIsSpinning] = useState(false);
   const [wheelRotation, setWheelRotation] = useState(0);
@@ -43,6 +45,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
   const [lastWin, setLastWin] = useState(0);
   const [turbo, setTurbo] = useState(false);
   const [bannerText, setBannerText] = useState('');
+  const [muted, setMuted] = useState(false);
 
   const bet = BET_STEPS[betIndex];
   const unlocked2x5x = bet >= 1;
@@ -50,6 +53,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
 
   const triggerWheelBonus = (baseMult: number) => {
     setWheelSpinning(true);
+    playArcadeSound('spin', muted);
     const segIdx = Math.floor(Math.random() * WHEEL_SEGMENTS.length);
     const chosen = WHEEL_SEGMENTS[segIdx];
     const segAngle = 360 / WHEEL_SEGMENTS.length;
@@ -62,10 +66,11 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
       onUpdateBalance(winAmt);
       setLastWin(winAmt);
       setWheelSpinning(false);
+      playArcadeSound('bigwin', muted);
       setBannerText(
         language === 'bn'
-          ? `হুইল বোনাস! ${chosen.label} হিট করেছে (+৳${winAmt})`
-          : `WHEEL BONUS! Landed on ${chosen.label} (+৳${winAmt})`
+          ? `হুইল বোনাস! ${chosen.label} হিট করেছে!`
+          : `WHEEL BONUS! Landed on ${chosen.label}`
       );
     }, 1600);
   };
@@ -85,6 +90,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
     }
     setBannerText('');
     setIsSpinning(true);
+    playArcadeSound('spin', muted);
 
     const spinDuration = turbo ? 260 : 620;
 
@@ -97,7 +103,6 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
       setReels([r1, r2, r3, r4]);
       setIsSpinning(false);
 
-      // Compute JILI Money Coming style numeric concatenation
       const combinedDigits = Number(`${r1}${r2}${r3}`.replace(/^0+/, '') || '0');
       const baseWin = Math.min(2500, Math.round((combinedDigits / 10) * (bet / 5)));
 
@@ -125,10 +130,11 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
       if (finalWin > 0) {
         onUpdateBalance(finalWin);
         setLastWin(finalWin);
+        playArcadeSound(finalWin >= bet * 6 ? 'bigwin' : 'win', muted);
         setBannerText(
           language === 'bn'
-            ? `অভিনন্দন! ৳${finalWin} জিতেছেন`
-            : `NICE WIN! +৳${finalWin}`
+            ? `অভিনন্দন! জিতেছেন`
+            : `NICE WIN!`
         );
       } else {
         setBannerText(
@@ -140,45 +146,47 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
 
   return (
     <div
-      className="w-full max-w-md rounded-2xl text-white shadow-2xl border-2 border-amber-500/70 overflow-hidden flex flex-col max-h-[94vh]"
+      className="w-full max-w-md rounded-2xl text-white shadow-[0_0_40px_rgba(245,158,11,0.45)] border-2 border-amber-400/80 overflow-hidden flex flex-col max-h-[94vh]"
       style={{
         backgroundColor: '#4A160D',
         backgroundImage:
-          'radial-gradient(rgba(255,190,100,0.12) 1px, transparent 1px)',
+          'radial-gradient(rgba(255,190,100,0.14) 1px, transparent 1px)',
         backgroundSize: '10px 10px',
       }}
     >
       {/* Top JILI Header */}
-      <div className="px-3.5 py-2 bg-[#2B0B06]/90 border-b border-amber-500/40 flex items-center justify-between shrink-0">
+      <div className="px-3.5 py-2 bg-[#2B0B06]/95 border-b border-amber-500/45 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
-          <span className="px-2 py-0.5 rounded bg-gradient-to-b from-amber-300 to-amber-600 text-[#2B0B06] font-display font-extrabold text-xs tracking-wider">
+          <span className="px-2 py-0.5 rounded bg-gradient-to-b from-amber-300 to-amber-600 text-[#2B0B06] font-display font-extrabold text-xs tracking-wider shadow">
             JILI
           </span>
           <span className="font-display font-bold text-sm text-amber-200 truncate">
             {game.title}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <SoundToggleButton muted={muted} onToggle={() => setMuted((m) => !m)} />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Main Cabinet Body */}
-      <div className="p-3 sm:p-4 space-y-2.5 overflow-y-auto flex-1 flex flex-col items-center">
-        {/* Golden Prize Wheel matching Screenshot 2 */}
+      <div className="p-3 sm:p-4 space-y-2.5 overflow-y-auto flex-1 flex flex-col items-center relative">
+        {/* Golden Prize Wheel with twinkling marquee bulbs */}
         <div className="relative flex flex-col items-center">
-          {/* Top Green Diamond Pointer */}
-          <div className="z-20 -mb-3 w-7 h-7 rotate-45 bg-[#10B981] border-2 border-[#FDE047] shadow-md flex items-center justify-center">
+          <div className="z-20 -mb-3 w-7 h-7 rotate-45 bg-gradient-to-b from-[#34D399] to-[#059669] border-2 border-[#FEF08A] shadow-[0_0_12px_rgba(253,224,71,0.85)] flex items-center justify-center">
             <span className="-rotate-45 font-display font-extrabold text-xs text-white">$</span>
           </div>
 
-          {/* Outer Gold Rim */}
-          <div className="p-2 rounded-full bg-gradient-to-b from-[#FDE047] via-[#D97706] to-[#92400E] shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
+          <div className="relative p-2.5 rounded-full bg-gradient-to-b from-[#FEF08A] via-[#D97706] to-[#92400E] shadow-[0_0_32px_rgba(245,158,11,0.55)]">
+            <MarqueeBulbRing count={16} colorA="#FEF08A" colorB="#4ADE80" />
             <div className="relative w-44 h-44 sm:w-48 sm:h-48 rounded-full overflow-hidden border-4 border-[#065F46]">
               <svg
                 viewBox="0 0 200 200"
@@ -220,29 +228,32 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
                 })}
               </svg>
 
-              {/* Center Gold Medallion Hub */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="w-12 h-12 rounded-full bg-gradient-to-b from-[#FEF08A] via-[#F59E0B] to-[#B45309] border-2 border-amber-200 shadow-lg flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-gradient-to-b from-[#FEF08A] via-[#F59E0B] to-[#B45309] border-2 border-amber-100 shadow-[0_0_16px_rgba(253,224,71,0.9)] flex items-center justify-center">
                   <span className="font-display font-extrabold text-2xl text-[#78350F]">$</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Money Coming Logo Strip */}
-          <div className="-mt-3 z-20 px-4 py-0.5 rounded-full bg-gradient-to-b from-[#DC2626] to-[#7F1D1D] border-2 border-[#FDE047] shadow-md">
-            <span className="font-display font-extrabold italic text-lg sm:text-xl text-[#FEF08A] tracking-wide drop-shadow">
+          {/* Money Coming Shimmering Logo Strip */}
+          <div className="-mt-3 z-20 relative overflow-hidden px-4 py-0.5 rounded-full bg-gradient-to-b from-[#DC2626] to-[#7F1D1D] border-2 border-[#FEF08A] shadow-[0_4px_14px_rgba(0,0,0,0.65)]">
+            <div
+              className="absolute inset-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-jaya-shimmer pointer-events-none"
+              aria-hidden="true"
+            />
+            <span className="relative z-10 font-display font-extrabold italic text-lg sm:text-xl text-[#FEF08A] tracking-wide drop-shadow">
               {game.title}
             </span>
           </div>
         </div>
 
-        {/* Unlock Tiers matching Screenshot 2 */}
+        {/* Unlock Tiers */}
         <div className="w-full space-y-1 text-center text-[11px] font-bold">
           <div
             className={`py-1 px-3 rounded-lg border flex items-center justify-center gap-2 ${
               unlockedScatter
-                ? 'bg-[#78350F]/80 border-amber-400 text-amber-100'
+                ? 'bg-[#78350F]/85 border-amber-400 text-amber-100 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
                 : 'bg-black/40 border-white/10 text-slate-400'
             }`}
           >
@@ -251,7 +262,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
               WHEEL SCATTER
             </span>
           </div>
-          <div className="py-1 px-3 rounded-lg border bg-[#78350F]/80 border-amber-400 text-amber-100 flex items-center justify-center gap-1.5">
+          <div className="py-1 px-3 rounded-lg border bg-[#78350F]/85 border-amber-400 text-amber-100 flex items-center justify-center gap-1.5">
             <span>Bet 1 unlock</span>
             <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px]">2x</span>
             <span className="px-1.5 py-0.5 rounded bg-purple-600 text-white text-[10px]">5x</span>
@@ -259,17 +270,30 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
           </div>
         </div>
 
-        {/* 4-Reel Machine matching Screenshot 2 */}
-        <div className="w-full p-2 rounded-xl bg-gradient-to-b from-[#F59E0B] to-[#92400E] shadow-lg">
+        {lastWin > 0 && (
+          <div className="w-full">
+            <WinBurstBanner
+              amount={lastWin}
+              label={bannerText || (language === 'bn' ? 'অভিনন্দন!' : 'NICE WIN!')}
+            />
+          </div>
+        )}
+
+        {/* 4-Reel Machine with Glass Highlights */}
+        <div className="w-full p-2 rounded-xl bg-gradient-to-b from-[#FDE047] via-[#D97706] to-[#78350F] shadow-[0_0_24px_rgba(245,158,11,0.4)] border border-amber-200">
           <div className="grid grid-cols-4 gap-1.5">
             {reels.slice(0, 3).map((val, idx) => (
               <div
                 key={idx}
-                className={`h-20 rounded-lg bg-gradient-to-b from-[#064E3B] via-[#10B981] to-[#064E3B] border-2 border-amber-300/70 flex items-center justify-center shadow-inner ${
-                  isSpinning ? 'animate-pulse' : ''
+                className={`relative overflow-hidden h-20 rounded-lg bg-gradient-to-b from-[#064E3B] via-[#10B981] to-[#064E3B] border-2 border-amber-300/80 flex items-center justify-center shadow-inner ${
+                  isSpinning ? 'animate-pulse scale-95' : ''
                 }`}
               >
-                <span className="font-display font-extrabold text-3xl text-[#FEF08A] drop-shadow-[0_2px_3px_rgba(0,0,0,0.85)] tabular-nums">
+                <div
+                  className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent pointer-events-none"
+                  aria-hidden="true"
+                />
+                <span className="relative z-10 font-display font-extrabold text-3xl text-[#FEF08A] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] tabular-nums">
                   {val}
                 </span>
               </div>
@@ -277,34 +301,43 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
 
             {/* 4th Gold Bonus Reel */}
             <div
-              className={`h-20 rounded-lg bg-gradient-to-b from-[#FEF08A] via-[#FDE047] to-[#D97706] border-2 border-amber-200 flex items-center justify-center text-center px-1 shadow-inner ${
-                isSpinning ? 'animate-pulse' : ''
+              className={`relative overflow-hidden h-20 rounded-lg bg-gradient-to-b from-[#FEF08A] via-[#FDE047] to-[#D97706] border-2 border-amber-100 flex items-center justify-center text-center px-1 shadow-inner ${
+                isSpinning ? 'animate-pulse scale-95' : ''
               }`}
             >
-              <span className="font-display font-extrabold text-xs sm:text-sm text-[#7C2D12] leading-tight">
+              <div
+                className="absolute inset-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-jaya-shimmer pointer-events-none"
+                aria-hidden="true"
+              />
+              <span className="relative z-10 font-display font-extrabold text-xs sm:text-sm text-[#7C2D12] leading-tight">
                 {reels[3]}
               </span>
             </div>
           </div>
         </div>
 
-        {/* WIN Display + Status */}
-        <div className="w-full flex items-center justify-between px-2 py-1 rounded-lg bg-black/35 text-xs">
-          <span className="font-display font-bold text-amber-300">
-            WIN <span className="text-white text-sm ml-1 tabular-nums">{lastWin.toFixed(2)}</span>
-          </span>
-          <span className="text-amber-100 truncate max-w-[190px]">
-            {bannerText || (language === 'bn' ? 'স্পিন বাটনে চাপ দিন' : 'Tap JILI to Spin')}
-          </span>
-        </div>
+        {/* Status */}
+        {lastWin === 0 && (
+          <div className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/40 border border-amber-500/20 text-xs">
+            <span className="font-display font-bold text-amber-300">
+              WIN <span className="text-white text-sm ml-1 tabular-nums">{lastWin.toFixed(2)}</span>
+            </span>
+            <span className="text-amber-100 truncate max-w-[190px]">
+              {bannerText || (language === 'bn' ? 'স্পিন বাটনে চাপ দিন' : 'Tap JILI to Spin')}
+            </span>
+          </div>
+        )}
 
-        {/* Bottom Control Row matching Screenshot 2 */}
+        {/* Bottom Control Row */}
         <div className="w-full flex items-center justify-between gap-2 pt-1">
           <button
             type="button"
             disabled={isSpinning}
-            onClick={() => setBetIndex((i) => (i + 1) % BET_STEPS.length)}
-            className="px-3 py-2 rounded-xl bg-[#78350F] border border-amber-400/60 text-xs font-display font-bold text-amber-100 hover:bg-[#92400E] tabular-nums"
+            onClick={() => {
+              playArcadeSound('chip', muted);
+              setBetIndex((i) => (i + 1) % BET_STEPS.length);
+            }}
+            className="px-3 py-2 rounded-xl bg-[#78350F] border border-amber-400/70 text-xs font-display font-bold text-amber-100 hover:bg-[#92400E] tabular-nums shadow"
           >
             Bet {bet}
           </button>
@@ -313,7 +346,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
             type="button"
             onClick={() => handleSpin(false)}
             disabled={isSpinning || wheelSpinning}
-            className="w-16 h-16 rounded-full bg-gradient-to-b from-[#4ADE80] via-[#16A34A] to-[#15803D] border-4 border-[#FDE047] shadow-xl flex items-center justify-center active:scale-95 transition-transform disabled:opacity-60"
+            className="relative overflow-hidden w-16 h-16 rounded-full bg-gradient-to-b from-[#4ADE80] via-[#16A34A] to-[#15803D] border-4 border-[#FEF08A] shadow-[0_0_22px_rgba(74,222,128,0.6)] flex items-center justify-center active:scale-95 transition-transform disabled:opacity-60"
           >
             <span className="font-display font-extrabold text-sm text-[#FEF08A] drop-shadow">
               {isSpinning ? '...' : 'JILI'}
@@ -326,7 +359,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
               onClick={() => triggerWheelBonus(bet / 5)}
               disabled={isSpinning || wheelSpinning}
               title={language === 'bn' ? 'বোনাস হুইল টেস্ট' : 'Spin Bonus Wheel'}
-              className="w-10 h-10 rounded-full bg-[#78350F] border border-amber-400/60 flex items-center justify-center text-amber-200 hover:bg-[#92400E] disabled:opacity-50"
+              className="w-10 h-10 rounded-full bg-[#78350F] border border-amber-400/60 flex items-center justify-center text-amber-200 hover:bg-[#92400E] disabled:opacity-50 shadow"
             >
               <RotateCw className={`w-4 h-4 ${wheelSpinning ? 'animate-spin' : ''}`} />
             </button>
@@ -334,9 +367,9 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
               type="button"
               onClick={() => setTurbo((t) => !t)}
               title="Turbo"
-              className={`w-10 h-10 rounded-full border flex items-center justify-center transition-colors ${
+              className={`w-10 h-10 rounded-full border flex items-center justify-center transition-all shadow ${
                 turbo
-                  ? 'bg-amber-500 border-amber-200 text-[#2B0B06]'
+                  ? 'bg-amber-400 border-white text-[#2B0B06] shadow-[0_0_12px_rgba(250,204,21,0.75)]'
                   : 'bg-[#78350F] border-amber-400/60 text-amber-200'
               }`}
             >
@@ -353,7 +386,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
               {balance.toFixed(2)} BDT
             </strong>
           </span>
-          <span className="text-[10px] text-emerald-400 font-semibold">ONLINE</span>
+          <span className="text-[10px] text-emerald-400 font-semibold">VIP TURBO</span>
         </div>
       </div>
     </div>

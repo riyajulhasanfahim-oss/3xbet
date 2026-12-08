@@ -166,7 +166,7 @@ export default function App() {
   ) => {
     setSession((prev) => {
       const base: UserSession = prev ?? {
-        username: 'JayaPlayer',
+        username: '3XPlayer',
         phone: '01700000000',
         balance: 1500,
         bonusClaimed: 0,
@@ -198,7 +198,7 @@ export default function App() {
   ) => {
     setSession((prev) => {
       const base: UserSession = prev ?? {
-        username: 'JayaPlayer',
+        username: '3XPlayer',
         phone: accountNo,
         balance: 1500,
         bonusClaimed: 0,

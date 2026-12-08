@@ -3,32 +3,32 @@ import { CategoryId, DrawerNavId } from '../types/jaya9';
 
 export const Jaya9Logo: React.FC<{ className?: string }> = ({ className = 'h-7' }) => (
   <svg
-    viewBox="0 0 156 42"
+    viewBox="0 0 166 42"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
-    aria-label="JAYA9"
+    aria-label="3XBET"
   >
     <defs>
-      <linearGradient id="jaya9TextGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#FFE100" />
+      <linearGradient id="brand3xbetTextGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#FFE600" />
         <stop offset="48%" stopColor="#FF9D00" />
         <stop offset="100%" stopColor="#F25200" />
       </linearGradient>
     </defs>
-    {/* Yellow triangle accent notch above J */}
-    <polygon points="10,4 20,4 16,10" fill="#FFE600" />
+    {/* Yellow accent notch above 3X */}
+    <polygon points="8,4 20,4 14,10" fill="#FFE600" />
     <text
       x="6"
       y="34"
-      fill="url(#jaya9TextGrad)"
+      fill="url(#brand3xbetTextGrad)"
       fontFamily="Outfit, sans-serif"
       fontWeight="900"
       fontStyle="italic"
-      fontSize="33"
-      letterSpacing="1.5"
+      fontSize="32"
+      letterSpacing="1.2"
     >
-      JAYA9
+      3XBET
     </text>
   </svg>
 );
@@ -38,7 +38,7 @@ export const J9AppIcon: React.FC<{ className?: string }> = ({ className = 'w-9 h
     className={`${className} rounded-lg bg-gradient-to-br from-[#FF8400] to-[#E65100] flex items-center justify-center shadow-sm shrink-0`}
   >
     <span className="font-display font-extrabold italic text-white text-base tracking-tight leading-none">
-      J9
+      3X
     </span>
   </div>
 );

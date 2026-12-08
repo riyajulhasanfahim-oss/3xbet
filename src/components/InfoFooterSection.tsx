@@ -40,7 +40,7 @@ export const InfoFooterSection: React.FC<InfoFooterSectionProps> = ({
               {copy.aboutLink}
             </button>
             <span aria-hidden="true">·</span>
-            <span>JAYA9 Exchange</span>
+            <span>3XBET Exchange</span>
           </div>
           <p className="text-slate-500">{copy.copyright}</p>
         </div>

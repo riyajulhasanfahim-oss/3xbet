@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Pin, RefreshCw, Search, Trophy, X } from 'lucide-react';
 import { GameItem, Language } from '../../types/jaya9';
+import { playArcadeSound } from '../../utils/gameEffects';
+import { SoundToggleButton } from './ArcadeEffects';
 
 interface BetswizExchangeViewProps {
   game: GameItem;
@@ -142,6 +144,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
   >([]);
   const [showMyBets, setShowMyBets] = useState(false);
   const [notice, setNotice] = useState('');
+  const [muted, setMuted] = useState(false);
 
   const filteredMatches = MATCHES.filter((m) => {
     const matchSport = m.sport === sportTab;
@@ -154,9 +157,16 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
   });
 
   const togglePin = (id: string) => {
+    playArcadeSound('chip', muted);
     setPinnedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
+  };
+
+  const openMatchSlip = (match: MatchItem, side: 'back' | 'lay') => {
+    playArcadeSound('chip', muted);
+    setActiveMatch(match);
+    setBetSide(side);
   };
 
   const placeExchangeBet = () => {
@@ -168,6 +178,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
     const odds = betSide === 'back' ? activeMatch.backOdds : activeMatch.layOdds;
     onUpdateBalance(-stake);
     setExposure((e) => e + stake);
+    playArcadeSound('win', muted);
     setPlacedBets((prev) => [
       {
         id: `${Date.now()}`,
@@ -187,36 +198,43 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-white text-[#1E293B] shadow-2xl overflow-hidden flex flex-col max-h-[94vh] border border-slate-300">
-      {/* Top Dark Exchange Bar matching Screenshot 2 */}
-      <div className="bg-[#181B22] text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+    <div className="w-full max-w-md rounded-2xl bg-white text-[#1E293B] shadow-[0_0_38px_rgba(250,204,21,0.35)] overflow-hidden flex flex-col max-h-[94vh] border-2 border-amber-400/50">
+      {/* Top Dark Stadium Exchange Bar */}
+      <div className="bg-gradient-to-r from-[#141925] via-[#1E273B] to-[#141925] text-white px-3 py-2 border-b border-amber-400/25 flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
-          onClick={() => setShowMyBets((v) => !v)}
-          className="px-2.5 py-1.5 rounded-md bg-[#2A2F3B] hover:bg-[#363C4A] text-xs font-bold flex items-center gap-1.5"
+          onClick={() => {
+            setShowMyBets((v) => !v);
+            playArcadeSound('chip', muted);
+          }}
+          className="px-2.5 py-1.5 rounded-lg bg-[#2A3244] hover:bg-[#384258] border border-amber-400/30 text-xs font-bold flex items-center gap-1.5 transition-colors"
         >
-          <span className="w-4 h-4 rounded-full bg-amber-400 text-[#181B22] font-display font-extrabold text-[10px] flex items-center justify-center">
+          <span className="w-4 h-4 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-[#181B22] font-display font-extrabold text-[10px] flex items-center justify-center shadow-[0_0_8px_rgba(250,204,21,0.7)]">
             $
           </span>
           <span>Bets ({placedBets.length})</span>
         </button>
 
-        <div className="flex items-center gap-2 bg-[#232732] px-2.5 py-1 rounded-md text-[11px] font-display tabular-nums">
+        <div className="flex items-center gap-2 bg-[#111622] border border-white/10 px-2.5 py-1 rounded-lg text-[11px] font-display tabular-nums">
           <span>
-            Main <strong className="text-amber-400">{balance.toFixed(2)}</strong>
+            Main <strong className="text-amber-300">{balance.toFixed(2)}</strong>
           </span>
           <span className="text-slate-500">|</span>
           <span>
-            Exposure <strong className="text-amber-400">{exposure.toFixed(2)}</strong>
+            Exp <strong className="text-sky-300">{exposure.toFixed(2)}</strong>
           </span>
         </div>
 
         <div className="flex items-center gap-1">
+          <SoundToggleButton muted={muted} onToggle={() => setMuted((m) => !m)} />
           <button
             type="button"
-            onClick={() => setNotice(language === 'bn' ? 'অডস আপডেট হয়েছে' : 'Odds refreshed')}
+            onClick={() => {
+              playArcadeSound('chip', muted);
+              setNotice(language === 'bn' ? 'অডস আপডেট হয়েছে' : 'Odds refreshed');
+            }}
             aria-label="Refresh"
-            className="w-7 h-7 rounded bg-[#2A2F3B] flex items-center justify-center text-amber-400 hover:bg-[#363C4A]"
+            className="w-7 h-7 rounded-lg bg-[#2A3244] flex items-center justify-center text-amber-300 hover:bg-[#384258]"
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
@@ -224,7 +242,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="w-7 h-7 rounded bg-[#2A2F3B] flex items-center justify-center text-white hover:bg-red-600"
+            className="w-7 h-7 rounded-lg bg-[#2A3244] flex items-center justify-center text-white hover:bg-red-600"
           >
             <X className="w-4 h-4" />
           </button>
@@ -232,22 +250,27 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
       </div>
 
       {/* News Bar */}
-      <div className="bg-[#232834] text-slate-200 px-3 py-1 text-[11px] flex items-center gap-2 border-t border-white/10 shrink-0">
-        <span className="font-bold text-amber-300">News</span>
+      <div className="bg-[#1C2230] text-slate-200 px-3 py-1 text-[11px] flex items-center gap-2 border-b border-white/10 shrink-0">
+        <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold text-[10px]">
+          News
+        </span>
         <span className="truncate">
           {game.title} · {language === 'bn' ? 'সরাসরি ক্রিকেট এক্সচেঞ্জ মার্কেট' : 'Live Cricket Exchange Market'}
         </span>
       </div>
 
-      {/* Gold Sports Strip */}
-      <div className="bg-[#FFC400] px-2 pt-2 pb-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+      {/* Gold Stadium Sports Strip */}
+      <div className="bg-gradient-to-r from-[#F59E0B] via-[#FACC15] to-[#F59E0B] px-2 pt-2 pb-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0 shadow-inner">
         <button
           type="button"
-          onClick={() => setSportTab('cricket')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors ${
+          onClick={() => {
+            setSportTab('cricket');
+            playArcadeSound('chip', muted);
+          }}
+          className={`relative overflow-hidden px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all ${
             sportTab === 'cricket'
-              ? 'bg-[#181B22] text-amber-400'
-              : 'bg-white/75 text-[#181B22]'
+              ? 'bg-[#141925] text-amber-300 shadow-[0_0_12px_rgba(20,25,37,0.45)]'
+              : 'bg-white/80 text-[#181B22] hover:bg-white'
           }`}
         >
           <span>Cricket</span>
@@ -258,11 +281,14 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setSportTab('soccer')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors ${
+          onClick={() => {
+            setSportTab('soccer');
+            playArcadeSound('chip', muted);
+          }}
+          className={`relative overflow-hidden px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all ${
             sportTab === 'soccer'
-              ? 'bg-[#181B22] text-amber-400'
-              : 'bg-white/75 text-[#181B22]'
+              ? 'bg-[#141925] text-amber-300 shadow-[0_0_12px_rgba(20,25,37,0.45)]'
+              : 'bg-white/80 text-[#181B22] hover:bg-white'
           }`}
         >
           <span>Soccer</span>
@@ -275,7 +301,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
           type="button"
           onClick={() => setShowSearch((s) => !s)}
           aria-label="Search matches"
-          className="ml-auto w-8 h-8 rounded-lg bg-[#232834] text-white flex items-center justify-center shrink-0"
+          className="ml-auto w-8 h-8 rounded-lg bg-[#1C2230] text-amber-300 flex items-center justify-center shrink-0 hover:bg-[#2A3244]"
         >
           <Search className="w-4 h-4" />
         </button>
@@ -294,15 +320,19 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
       )}
 
       {/* Highlight Subheader */}
-      <div className="bg-[#1B2B44] text-white text-center py-1.5 text-xs font-bold tracking-wide shrink-0">
-        Highlight
+      <div className="bg-gradient-to-r from-[#17253B] via-[#223656] to-[#17253B] text-white px-3 py-1.5 text-xs font-bold tracking-wide flex items-center justify-between shrink-0">
+        <span>Highlight</span>
+        <div className="flex items-center gap-2 text-[10px] font-semibold">
+          <span className="px-2 py-0.5 rounded bg-[#72BBEF] text-[#0F172A]">Back</span>
+          <span className="px-2 py-0.5 rounded bg-[#F4A6B8] text-[#0F172A]">Lay</span>
+        </div>
       </div>
 
       {/* Notice / My Bets Drawer */}
       {notice && (
-        <div className="bg-emerald-50 border-b border-emerald-200 px-3 py-1.5 text-xs text-emerald-800 font-medium flex items-center justify-between shrink-0">
+        <div className="animate-jaya-win-pop bg-gradient-to-r from-emerald-50 to-teal-50 border-b border-emerald-300 px-3 py-1.5 text-xs text-emerald-900 font-semibold flex items-center justify-between shrink-0">
           <span>{notice}</span>
-          <button type="button" onClick={() => setNotice('')} className="text-emerald-600 font-bold">
+          <button type="button" onClick={() => setNotice('')} className="text-emerald-700 font-bold">
             ×
           </button>
         </div>
@@ -331,31 +361,30 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
         </div>
       )}
 
-      {/* Match Rows List matching Screenshot 2 */}
+      {/* Match Rows List with Crystal Back/Lay Odds Pills */}
       <div className="flex-1 overflow-y-auto divide-y divide-slate-200 bg-white">
         {filteredMatches.map((m) => {
           const isPinned = pinnedIds.includes(m.id);
           return (
             <div
               key={m.id}
-              className="px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors"
+              className="px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-amber-50/40 transition-colors"
             >
               <button
                 type="button"
-                onClick={() => {
-                  setActiveMatch(m);
-                  setBetSide('back');
-                }}
+                onClick={() => openMatchSlip(m, 'back')}
                 className="flex-1 text-left min-w-0"
               >
                 <div className="flex items-center gap-1.5 text-[11px]">
                   <span
                     className={`w-2 h-2 rounded-full shrink-0 ${
-                      m.inPlay ? 'bg-emerald-500' : 'bg-slate-300'
+                      m.inPlay
+                        ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)] animate-pulse'
+                        : 'bg-slate-300'
                     }`}
                   />
                   {m.hasStream && (
-                    <span className="px-1 py-[1px] rounded bg-sky-600 text-white text-[9px] font-bold">
+                    <span className="px-1.5 py-[1px] rounded bg-sky-600 text-white text-[9px] font-bold shadow-[0_0_6px_rgba(2,132,199,0.45)]">
                       LIVE
                     </span>
                   )}
@@ -382,18 +411,35 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
                 </div>
               </button>
 
-              <button
-                type="button"
-                onClick={() => togglePin(m.id)}
-                aria-label="Pin match"
-                className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
-                  isPinned
-                    ? 'bg-amber-100 border-amber-400 text-amber-600'
-                    : 'border-slate-300 text-slate-400 hover:text-slate-600'
-                }`}
-              >
-                <Pin className="w-3.5 h-3.5" />
-              </button>
+              {/* Quick Crystal Back / Lay Odds Buttons */}
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openMatchSlip(m, 'back')}
+                  className="px-2 py-1.5 rounded-md bg-gradient-to-b from-[#93D2FA] to-[#63B3ED] hover:brightness-105 text-[#0F172A] font-display font-extrabold text-[11px] tabular-nums border border-sky-400/70 shadow-sm"
+                >
+                  {m.backOdds.toFixed(2)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openMatchSlip(m, 'lay')}
+                  className="px-2 py-1.5 rounded-md bg-gradient-to-b from-[#FBC4D0] to-[#F396AA] hover:brightness-105 text-[#0F172A] font-display font-extrabold text-[11px] tabular-nums border border-rose-400/70 shadow-sm"
+                >
+                  {m.layOdds.toFixed(2)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => togglePin(m.id)}
+                  aria-label="Pin match"
+                  className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                    isPinned
+                      ? 'bg-amber-100 border-amber-400 text-amber-600 shadow-[0_0_8px_rgba(251,191,36,0.4)]'
+                      : 'border-slate-300 text-slate-400 hover:text-slate-600'
+                  }`}
+                >
+                  <Pin className="w-3 h-3" />
+                </button>
+              </div>
             </div>
           );
         })}
@@ -401,7 +447,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
 
       {/* Inline Back/Lay Bet Slip Overlay when a match is clicked */}
       {activeMatch && (
-        <div className="bg-[#EEF4FA] border-t-2 border-[#1B2B44] p-3 space-y-2.5 shrink-0">
+        <div className="bg-gradient-to-b from-[#EEF5FC] to-[#E2ECF7] border-t-2 border-[#1B2B44] p-3 space-y-2.5 shrink-0 shadow-[0_-6px_18px_rgba(15,23,42,0.12)]">
           <div className="flex items-center justify-between text-xs font-bold text-[#1B2B44]">
             <span className="truncate">
               {activeMatch.teamA} v {activeMatch.teamB}
@@ -417,10 +463,13 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setBetSide('back')}
-              className={`py-2 rounded-lg text-xs font-bold border transition-colors ${
+              onClick={() => {
+                setBetSide('back');
+                playArcadeSound('chip', muted);
+              }}
+              className={`py-2 rounded-lg text-xs font-bold border transition-all ${
                 betSide === 'back'
-                  ? 'bg-[#72BBEF] border-[#0284C7] text-slate-900'
+                  ? 'bg-gradient-to-b from-[#82CAFA] to-[#5BB2EB] border-[#0284C7] text-slate-900 shadow-sm'
                   : 'bg-sky-100 border-sky-200 text-slate-700'
               }`}
             >
@@ -428,10 +477,13 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setBetSide('lay')}
-              className={`py-2 rounded-lg text-xs font-bold border transition-colors ${
+              onClick={() => {
+                setBetSide('lay');
+                playArcadeSound('chip', muted);
+              }}
+              className={`py-2 rounded-lg text-xs font-bold border transition-all ${
                 betSide === 'lay'
-                  ? 'bg-[#F4A6B8] border-[#E11D48] text-slate-900'
+                  ? 'bg-gradient-to-b from-[#F9B4C4] to-[#EE8DA3] border-[#E11D48] text-slate-900 shadow-sm'
                   : 'bg-rose-100 border-rose-200 text-slate-700'
               }`}
             >
@@ -443,9 +495,12 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
               <button
                 key={v}
                 type="button"
-                onClick={() => setStake(v)}
+                onClick={() => {
+                  setStake(v);
+                  playArcadeSound('chip', muted);
+                }}
                 className={`px-2.5 py-1 rounded text-xs font-display font-bold tabular-nums ${
-                  stake === v ? 'bg-[#1B2B44] text-white' : 'bg-white border border-slate-300'
+                  stake === v ? 'bg-[#1B2B44] text-amber-300' : 'bg-white border border-slate-300'
                 }`}
               >
                 ৳{v}
@@ -454,7 +509,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
             <button
               type="button"
               onClick={placeExchangeBet}
-              className="ml-auto px-4 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold"
+              className="ml-auto px-4 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-green-600 hover:brightness-110 text-white text-xs font-bold shadow-[0_0_12px_rgba(16,185,129,0.45)]"
             >
               Place Bet
             </button>
@@ -462,13 +517,13 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
         </div>
       )}
 
-      {/* Bottom Dark Exchange Nav matching Screenshot 2 */}
-      <div className="bg-[#1B2B44] text-white grid grid-cols-4 text-[11px] font-medium shrink-0">
+      {/* Bottom Dark Exchange Nav */}
+      <div className="bg-gradient-to-r from-[#141E30] via-[#1B2B44] to-[#141E30] text-white grid grid-cols-4 text-[11px] font-medium border-t border-amber-400/20 shrink-0">
         <button
           type="button"
           onClick={() => setBottomTab('sports')}
           className={`py-2 flex flex-col items-center gap-0.5 ${
-            bottomTab === 'sports' ? 'text-amber-400' : 'text-slate-300'
+            bottomTab === 'sports' ? 'text-amber-300' : 'text-slate-300'
           }`}
         >
           <Trophy className="w-4 h-4" />
@@ -478,7 +533,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
           type="button"
           onClick={() => setBottomTab('inplay')}
           className={`py-2 flex flex-col items-center gap-0.5 ${
-            bottomTab === 'inplay' ? 'text-amber-400' : 'text-slate-300'
+            bottomTab === 'inplay' ? 'text-amber-300' : 'text-slate-300'
           }`}
         >
           <span className="font-display font-bold text-xs">LIVE</span>
@@ -488,7 +543,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
           type="button"
           onClick={() => setBottomTab('home')}
           className={`py-2 flex flex-col items-center gap-0.5 ${
-            bottomTab === 'home' ? 'text-amber-400' : 'text-slate-300'
+            bottomTab === 'home' ? 'text-amber-300' : 'text-slate-300'
           }`}
         >
           <span className="font-display font-bold text-xs">ALL</span>

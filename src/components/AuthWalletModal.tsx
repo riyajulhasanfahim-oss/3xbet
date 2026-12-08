@@ -91,7 +91,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanName = username.trim() || 'JayaPlayer';
+    const cleanName = username.trim() || '3XPlayer';
     const nextUser: UserSession = {
       username: cleanName,
       phone: phone.trim() || '01700000000',

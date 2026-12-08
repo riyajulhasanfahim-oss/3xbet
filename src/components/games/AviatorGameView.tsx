@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Minus, Plus, RotateCw, X } from 'lucide-react';
 import { GameItem, Language } from '../../types/jaya9';
+import { playArcadeSound } from '../../utils/gameEffects';
+import { SoundToggleButton } from './ArcadeEffects';
 
 interface AviatorGameViewProps {
   game: GameItem;
@@ -20,7 +22,23 @@ type BetPanelState = {
   autoplay: boolean;
 };
 
+type SparkParticle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  color: string;
+  size: number;
+};
+
 const INITIAL_HISTORY = [48.73, 1.08, 6.58, 1.54, 1.12, 2.74, 2.27, 9.92, 2.41];
+const STAR_FIELD = Array.from({ length: 28 }, (_, i) => ({
+  x: ((i * 67 + 19) % 100) / 100,
+  y: ((i * 43 + 11) % 100) / 100,
+  size: (i % 3) * 0.65 + 0.8,
+  phase: i * 0.7,
+}));
 
 export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
   game,
@@ -36,6 +54,7 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
   const [lastToast, setLastToast] = useState<string>('');
   const [totalWinBdt, setTotalWinBdt] = useState<number>(46671.42);
   const [totalBetsCount, setTotalBetsCount] = useState<number>(1571);
+  const [muted, setMuted] = useState(false);
 
   const [panel1, setPanel1] = useState<BetPanelState>({
     stake: 10,
@@ -59,15 +78,18 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const crashPointRef = useRef<number>(2.5);
+  const sparksRef = useRef<SparkParticle[]>([]);
   const panel1Ref = useRef(panel1);
   const panel2Ref = useRef(panel2);
   const balanceRef = useRef(balance);
   const phaseRef = useRef(phase);
+  const mutedRef = useRef(muted);
 
   panel1Ref.current = panel1;
   panel2Ref.current = panel2;
   balanceRef.current = balance;
   phaseRef.current = phase;
+  mutedRef.current = muted;
 
   const drawCanvas = (
     mult: number,
@@ -81,35 +103,54 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
 
     const w = canvas.width;
     const h = canvas.height;
+    const timeSec = performance.now() / 1000;
     ctx.clearRect(0, 0, w, h);
 
-    // Dark obsidian backdrop with subtle purple center glow + radial sunburst rays matching Screenshot 1
-    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 10, w * 0.5, h * 0.48, w * 0.72);
-    bgGrad.addColorStop(0, '#2B123F');
-    bgGrad.addColorStop(0.55, '#120C1C');
-    bgGrad.addColorStop(1, '#07080D');
+    // Rich cosmic cockpit gradient shifted dynamically as multiplier climbs
+    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 10, w * 0.5, h * 0.48, w * 0.78);
+    bgGrad.addColorStop(0, mult >= 5 ? '#4C1D95' : mult >= 2 ? '#3B1254' : '#29103B');
+    bgGrad.addColorStop(0.55, '#120C1E');
+    bgGrad.addColorStop(1, '#06070C');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle radiating beams from bottom-left origin
+    // Subtle cockpit altitude grid lines
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+    ctx.lineWidth = 1;
+    for (let y = 36; y < h; y += 44) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Twinkling starfield
+    STAR_FIELD.forEach((s) => {
+      const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(timeSec * 2.4 + s.phase));
+      ctx.fillStyle = `rgba(253, 224, 71, ${alpha * 0.85})`;
+      ctx.beginPath();
+      ctx.arc(s.x * w, s.y * h, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Subtle rotating sunburst rays from bottom-left origin
     ctx.save();
     for (let i = 0; i < 18; i++) {
       if (i % 2 === 0) continue;
-      const aStart = (i * Math.PI) / 36;
-      const aEnd = ((i + 1) * Math.PI) / 36;
+      const offset = (timeSec * 0.04) % (Math.PI / 18);
+      const aStart = (i * Math.PI) / 36 + offset;
+      const aEnd = ((i + 1) * Math.PI) / 36 + offset;
       ctx.beginPath();
       ctx.moveTo(0, h);
       ctx.lineTo(Math.cos(aStart) * w * 1.4, h - Math.sin(aStart) * w * 1.4);
       ctx.lineTo(Math.cos(aEnd) * w * 1.4, h - Math.sin(aEnd) * w * 1.4);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(255,255,255,0.025)';
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
       ctx.fill();
     }
     ctx.restore();
-
-    if (currentPhase === 'waiting') {
-      return;
-    }
 
     const progress = Math.min(1, elapsedSec / 7.5);
     const padX = 14;
@@ -118,10 +159,24 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
     const endY = h - padBottom - (h - padBottom - 44) * Math.pow(progress, 0.85);
 
     if (currentPhase === 'flying') {
-      // Translucent crimson fill under curve
+      // Spawn trailing plasma sparks
+      if (Math.random() < 0.75) {
+        sparksRef.current.push({
+          x: endX - 10,
+          y: endY + 2,
+          vx: -1.4 - Math.random() * 1.8,
+          vy: 0.4 + Math.random() * 1.4,
+          life: 1,
+          color: Math.random() > 0.4 ? '#FDE047' : '#F87171',
+          size: 1.5 + Math.random() * 2,
+        });
+      }
+
+      // Translucent crimson-amber glow under curve
       const grad = ctx.createLinearGradient(0, endY, 0, h);
-      grad.addColorStop(0, 'rgba(220, 38, 38, 0.52)');
-      grad.addColorStop(1, 'rgba(127, 29, 29, 0.14)');
+      grad.addColorStop(0, 'rgba(239, 68, 68, 0.56)');
+      grad.addColorStop(0.65, 'rgba(185, 28, 28, 0.22)');
+      grad.addColorStop(1, 'rgba(127, 29, 29, 0.06)');
 
       ctx.beginPath();
       ctx.moveTo(padX, h - padBottom);
@@ -136,7 +191,10 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // Bright red curve stroke
+      // Outer glowing red curve stroke + bright white-hot inner line
+      ctx.save();
+      ctx.shadowColor = '#EF4444';
+      ctx.shadowBlur = 14;
       ctx.beginPath();
       ctx.moveTo(padX, h - padBottom);
       ctx.quadraticCurveTo(
@@ -146,24 +204,29 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
         endY
       );
       ctx.strokeStyle = '#EF4444';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.stroke();
 
-      // Red vintage plane silhouette at tip
+      ctx.strokeStyle = '#FECACA';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+
+      // Red neon plane with glowing engine aura
       ctx.save();
       ctx.translate(endX + 6, endY - 6);
-      ctx.rotate(-0.18);
+      ctx.rotate(-0.18 + Math.sin(timeSec * 8) * 0.025);
+      ctx.shadowColor = '#F87171';
+      ctx.shadowBlur = 16;
       ctx.fillStyle = '#EF4444';
-      ctx.strokeStyle = '#FCA5A5';
+      ctx.strokeStyle = '#FEF08A';
       ctx.lineWidth = 1.2;
 
-      // Fuselage
       ctx.beginPath();
       ctx.ellipse(0, 0, 22, 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Tail fin
       ctx.beginPath();
       ctx.moveTo(-18, -2);
       ctx.lineTo(-26, -13);
@@ -171,7 +234,6 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
       ctx.closePath();
       ctx.fill();
 
-      // Wing
       ctx.beginPath();
       ctx.moveTo(-4, 1);
       ctx.lineTo(8, 12);
@@ -179,7 +241,6 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
       ctx.closePath();
       ctx.fill();
 
-      // Top wing
       ctx.beginPath();
       ctx.moveTo(-2, -5);
       ctx.lineTo(10, -11);
@@ -187,15 +248,38 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
       ctx.closePath();
       ctx.fill();
 
-      // Propeller blur
-      ctx.strokeStyle = '#FECACA';
-      ctx.lineWidth = 2;
+      // Spinning propeller glow
+      ctx.strokeStyle = '#FEF08A';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(23, -10);
-      ctx.lineTo(23, 10);
+      const propLen = 7 + Math.sin(timeSec * 36) * 4;
+      ctx.moveTo(23, -propLen);
+      ctx.lineTo(23, propLen);
       ctx.stroke();
       ctx.restore();
     }
+
+    // Update & render sparks (plasma trail + crash burst)
+    sparksRef.current = sparksRef.current
+      .map((sp) => ({
+        ...sp,
+        x: sp.x + sp.vx,
+        y: sp.y + sp.vy,
+        life: sp.life - 0.04,
+      }))
+      .filter((sp) => sp.life > 0);
+
+    sparksRef.current.forEach((sp) => {
+      ctx.save();
+      ctx.globalAlpha = sp.life;
+      ctx.fillStyle = sp.color;
+      ctx.shadowColor = sp.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
   };
 
   // Continuous round loop: Waiting (3s) -> Flying -> Crashed (2.2s) -> Waiting
@@ -297,6 +381,7 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
             activeInRound: false,
             cashedOutAt: cur1.autoTarget,
           }));
+          playArcadeSound('cashout', mutedRef.current);
           setLastToast(`+${Math.round(payout)} BDT (${cur1.autoTarget.toFixed(2)}x)`);
         }
 
@@ -310,11 +395,30 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
             activeInRound: false,
             cashedOutAt: cur2.autoTarget,
           }));
+          playArcadeSound('cashout', mutedRef.current);
           setLastToast(`+${Math.round(payout)} BDT (${cur2.autoTarget.toFixed(2)}x)`);
         }
 
         if (nextMult >= crashPointRef.current) {
           const finalCrash = crashPointRef.current;
+          // Emit dramatic crash spark explosion
+          const c = canvasRef.current;
+          const progress = Math.min(1, elapsed / 7.5);
+          const cx = c ? 14 + (c.width - 92) * (0.12 + progress * 0.88) : 260;
+          const cy = c ? c.height - 14 - (c.height - 58) * Math.pow(progress, 0.85) : 90;
+          for (let k = 0; k < 22; k++) {
+            const ang = (k / 22) * Math.PI * 2;
+            const spd = 1.6 + Math.random() * 2.8;
+            sparksRef.current.push({
+              x: cx,
+              y: cy,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              life: 1,
+              color: k % 2 === 0 ? '#EF4444' : '#FDE047',
+              size: 2 + Math.random() * 2,
+            });
+          }
           setMultiplier(finalCrash);
           setPhase('crashed');
           drawCanvas(finalCrash, 'crashed', elapsed);
@@ -352,6 +456,7 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
       const win = Number((state.stake * multiplier).toFixed(2));
       onUpdateBalance(Math.round(win));
       setTotalWinBdt((w) => Number((w + win).toFixed(2)));
+      playArcadeSound('cashout', muted);
       setState((prev) => ({
         ...prev,
         activeInRound: false,
@@ -378,6 +483,7 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
       );
       return;
     }
+    playArcadeSound('chip', muted);
     setState((prev) => ({ ...prev, queued: true }));
   };
 
@@ -451,22 +557,28 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
             <button
               type="button"
               onClick={() => handlePanelAction(idx, state, setState)}
-              className={`w-full h-full min-h-[60px] rounded-xl font-display font-bold flex flex-col items-center justify-center shadow-md active:scale-[0.98] transition-all ${
+              className={`relative overflow-hidden w-full h-full min-h-[60px] rounded-xl font-display font-bold flex flex-col items-center justify-center active:scale-[0.98] transition-all ${
                 isCashoutReady
-                  ? 'bg-[#E58E11] hover:bg-[#cf7e0b] text-white'
+                  ? 'bg-gradient-to-b from-[#F59E0B] to-[#C2410C] text-white shadow-[0_0_20px_rgba(245,158,11,0.65)] border border-amber-300'
                   : isQueued
-                  ? 'bg-[#C82333] hover:bg-[#b21e2c] text-white'
-                  : 'bg-[#28A745] hover:bg-[#22963d] text-white'
+                  ? 'bg-gradient-to-b from-[#E11D48] to-[#9F1239] text-white shadow-md border border-rose-400/50'
+                  : 'bg-gradient-to-b from-[#22C55E] to-[#15803D] text-white shadow-[0_0_16px_rgba(34,197,94,0.45)] border border-emerald-400/60'
               }`}
             >
-              <span className="text-xs uppercase tracking-wider leading-tight">
+              {isCashoutReady && (
+                <div
+                  className="absolute inset-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent animate-jaya-shimmer pointer-events-none"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10 text-xs uppercase tracking-wider leading-tight">
                 {isCashoutReady
                   ? 'CASH OUT'
                   : isQueued
                   ? 'CANCEL'
                   : 'BET'}
               </span>
-              <span className="text-sm sm:text-base tabular-nums leading-tight mt-0.5">
+              <span className="relative z-10 text-sm sm:text-base tabular-nums leading-tight mt-0.5">
                 {isCashoutReady
                   ? `${(state.stake * multiplier).toFixed(2)} BDT`
                   : isQueued
@@ -531,18 +643,19 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
   const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#090D16] text-white shadow-2xl border border-white/15 overflow-hidden flex flex-col max-h-[94vh]">
-      {/* Top Aviator Header matching Screenshot 1 */}
+    <div className="w-full max-w-md rounded-2xl bg-[#090D16] text-white shadow-[0_0_40px_rgba(239,68,68,0.35)] border border-rose-500/35 overflow-hidden flex flex-col max-h-[94vh]">
+      {/* Top Aviator Header */}
       <div className="px-3.5 py-2.5 bg-[#121621] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
-        <span className="font-display font-extrabold italic text-xl text-[#EF4444] tracking-tight">
+        <span className="font-display font-extrabold italic text-xl text-[#EF4444] tracking-tight drop-shadow-[0_0_10px_rgba(239,68,68,0.65)]">
           {game.title === 'Aviator' ? 'Aviator' : game.title}
         </span>
         <span className="text-xs text-slate-300 font-display tabular-nums">{nowTime}</span>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <span className="font-display font-bold text-xs sm:text-sm tabular-nums">
             <span className="text-emerald-400">{balance.toLocaleString()}</span>{' '}
             <span className="text-slate-300">BDT</span>
           </span>
+          <SoundToggleButton muted={muted} onToggle={() => setMuted((m) => !m)} />
           <button
             type="button"
             onClick={onClose}
@@ -559,15 +672,15 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
         {history.map((val, i) => (
           <span
             key={i}
-            className={`font-display font-bold text-xs tabular-nums shrink-0 ${
+            className={`font-display font-bold text-xs tabular-nums shrink-0 px-1.5 py-0.5 rounded bg-white/5 ${
               val >= 10
-                ? 'text-fuchsia-400'
+                ? 'text-fuchsia-300 border border-fuchsia-500/40'
                 : val >= 2
-                ? 'text-violet-400'
-                : 'text-sky-400'
+                ? 'text-violet-300 border border-violet-500/30'
+                : 'text-sky-300'
             }`}
           >
-            {val.toFixed(2)}
+            {val.toFixed(2)}x
           </span>
         ))}
       </div>
@@ -588,13 +701,21 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
               <span className="text-xs uppercase tracking-widest text-amber-300 font-semibold">
                 {language === 'bn' ? 'পরবর্তী ফ্লাইট শুরু হচ্ছে...' : 'WAITING FOR NEXT ROUND'}
               </span>
-              <span className="font-display font-extrabold text-5xl text-white tabular-nums mt-1">
+              <span className="font-display font-extrabold text-5xl text-white tabular-nums mt-1 drop-shadow-[0_0_16px_rgba(250,204,21,0.5)]">
                 {countdown}
               </span>
             </>
           )}
           {phase === 'flying' && (
-            <span className="font-display font-extrabold text-5xl sm:text-6xl text-white tabular-nums drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+            <span
+              className={`font-display font-extrabold text-5xl sm:text-6xl tabular-nums transition-colors ${
+                multiplier >= 5
+                  ? 'text-fuchsia-300 drop-shadow-[0_0_24px_rgba(232,121,249,0.85)]'
+                  : multiplier >= 2
+                  ? 'text-amber-300 drop-shadow-[0_0_20px_rgba(253,224,71,0.75)]'
+                  : 'text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]'
+              }`}
+            >
               {multiplier.toFixed(2)}x
             </span>
           )}
@@ -603,7 +724,7 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
               <span className="text-sm font-display font-bold uppercase tracking-wider text-red-400">
                 FLEW AWAY!
               </span>
-              <span className="font-display font-extrabold text-5xl text-red-500 tabular-nums mt-0.5">
+              <span className="font-display font-extrabold text-5xl text-red-500 tabular-nums mt-0.5 drop-shadow-[0_0_20px_rgba(239,68,68,0.7)]">
                 {multiplier.toFixed(2)}x
               </span>
             </>

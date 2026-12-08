@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { RotateCcw, X } from 'lucide-react';
+import { RotateCcw, Sparkles, X } from 'lucide-react';
 import { GameItem, Language } from '../../types/jaya9';
+import { playArcadeSound } from '../../utils/gameEffects';
+import { MarqueeBulbRing, SoundToggleButton, WinBurstBanner } from './ArcadeEffects';
 
 interface FunkyTimeGameViewProps {
   game: GameItem;
@@ -31,22 +33,22 @@ const DIGI_WHEEL = [
 
 const LETTER_ROWS = [
   [
-    { id: 'P', color: 'bg-[#7A6126]' },
-    { id: 'L', color: 'bg-[#7A6126]' },
-    { id: 'A', color: 'bg-[#7A6126]' },
-    { id: 'Y', color: 'bg-[#7A6126]' },
+    { id: 'P', color: 'bg-gradient-to-b from-[#9B7B32] to-[#6B531D]' },
+    { id: 'L', color: 'bg-gradient-to-b from-[#9B7B32] to-[#6B531D]' },
+    { id: 'A', color: 'bg-gradient-to-b from-[#9B7B32] to-[#6B531D]' },
+    { id: 'Y', color: 'bg-gradient-to-b from-[#9B7B32] to-[#6B531D]' },
   ],
   [
-    { id: 'F', color: 'bg-[#7E3A47]' },
-    { id: 'U', color: 'bg-[#7E3A47]' },
-    { id: 'N', color: 'bg-[#7E3A47]' },
-    { id: 'K', color: 'bg-[#7E3A47]' },
+    { id: 'F', color: 'bg-gradient-to-b from-[#A34759] to-[#6B2836]' },
+    { id: 'U', color: 'bg-gradient-to-b from-[#A34759] to-[#6B2836]' },
+    { id: 'N', color: 'bg-gradient-to-b from-[#A34759] to-[#6B2836]' },
+    { id: 'K', color: 'bg-gradient-to-b from-[#A34759] to-[#6B2836]' },
   ],
   [
-    { id: 'T', color: 'bg-[#6F386E]' },
-    { id: 'I', color: 'bg-[#6F386E]' },
-    { id: 'M', color: 'bg-[#6F386E]' },
-    { id: 'E', color: 'bg-[#6F386E]' },
+    { id: 'T', color: 'bg-gradient-to-b from-[#8F468D] to-[#5D275C]' },
+    { id: 'I', color: 'bg-gradient-to-b from-[#8F468D] to-[#5D275C]' },
+    { id: 'M', color: 'bg-gradient-to-b from-[#8F468D] to-[#5D275C]' },
+    { id: 'E', color: 'bg-gradient-to-b from-[#8F468D] to-[#5D275C]' },
   ],
 ];
 
@@ -61,7 +63,9 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
   const [bets, setBets] = useState<Record<string, number>>({});
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
+  const [lastWin, setLastWin] = useState(0);
   const [statusMsg, setStatusMsg] = useState('');
+  const [muted, setMuted] = useState(false);
 
   const totalBet = Object.values(bets).reduce((a, b) => a + b, 0);
 
@@ -71,6 +75,7 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
       setStatusMsg(language === 'bn' ? 'পর্যাপ্ত ব্যালেন্স নেই!' : 'Insufficient balance!');
       return;
     }
+    playArcadeSound('chip', muted);
     setBets((prev) => ({
       ...prev,
       [spot]: (prev[spot] || 0) + chip,
@@ -90,7 +95,9 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
 
     onUpdateBalance(-totalBet);
     setSpinning(true);
+    setLastWin(0);
     setStatusMsg('');
+    playArcadeSound('spin', muted);
 
     const idx = Math.floor(Math.random() * DIGI_WHEEL.length);
     const chosen = DIGI_WHEEL[idx];
@@ -103,10 +110,12 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
       if (betAmt > 0) {
         const win = betAmt * (chosen.mult + 1);
         onUpdateBalance(win);
+        setLastWin(win);
+        playArcadeSound(win >= totalBet * 5 ? 'bigwin' : 'win', muted);
         setStatusMsg(
           language === 'bn'
-            ? `${chosen.label} হিট করেছে! +৳${win} জিতেছেন!`
-            : `GROOVY! ${chosen.label} hit for +৳${win}!`
+            ? `${chosen.label} হিট করেছে (${chosen.mult}x)!`
+            : `GROOVY! ${chosen.label} (${chosen.mult}x)`
         );
       } else {
         setStatusMsg(
@@ -119,24 +128,39 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#540B0B] text-white shadow-2xl border-2 border-amber-400/50 overflow-hidden flex flex-col max-h-[94vh]">
-      {/* Top Disco Stage matching Screenshot 5 */}
-      <div className="relative bg-gradient-to-b from-[#2A0509] via-[#5B0F12] to-[#540B0B] pt-3 pb-3 px-3 flex flex-col items-center shrink-0">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-2.5 top-2.5 z-20 w-8 h-8 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center"
-        >
-          <X className="w-4 h-4" />
-        </button>
+    <div className="w-full max-w-md rounded-2xl bg-[#540B0B] text-white shadow-[0_0_40px_rgba(244,114,182,0.45)] border-2 border-amber-400/75 overflow-hidden flex flex-col max-h-[94vh]">
+      {/* Top Disco Stage with mirror-ball light beams & marquee bulbs */}
+      <div className="relative bg-gradient-to-b from-[#2A0509] via-[#5B0F12] to-[#540B0B] pt-3 pb-3 px-3 flex flex-col items-center shrink-0 overflow-hidden">
+        <div
+          className="absolute inset-0 bg-[conic-gradient(from_180deg_at_50%_15%,rgba(244,114,182,0.22)_0deg,transparent_25deg,rgba(250,204,21,0.2)_85deg,transparent_150deg,rgba(56,189,248,0.18)_240deg,transparent_360deg)] pointer-events-none"
+          aria-hidden="true"
+        />
 
-        {/* Red Triangle Top Pointer */}
-        <div className="z-20 -mb-2.5 w-0 h-0 border-l-[9px] border-r-[9px] border-t-[15px] border-l-transparent border-r-transparent border-t-amber-300" />
+        <div className="w-full flex items-center justify-between gap-2 relative z-20 mb-1">
+          <span className="px-2.5 py-0.5 rounded-lg bg-black/50 border border-pink-400/50 text-[10px] font-display font-bold text-amber-200 flex items-center gap-1">
+            <Sparkles className="w-3 h-3 text-pink-300" />
+            DISCO STAGE · 70s LIVE
+          </span>
+          <div className="flex items-center gap-1.5">
+            <SoundToggleButton muted={muted} onToggle={() => setMuted((m) => !m)} />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-7 h-7 rounded-lg bg-black/45 hover:bg-black/65 flex items-center justify-center"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
 
-        {/* DigiWheel */}
-        <div className="p-1.5 rounded-full bg-gradient-to-b from-amber-200 via-amber-500 to-amber-800 shadow-[0_0_24px_rgba(245,158,11,0.4)]">
-          <div className="relative w-40 h-40 rounded-full overflow-hidden border-2 border-amber-200">
+        {/* Top Pointer */}
+        <div className="z-20 -mb-2.5 w-0 h-0 border-l-[9px] border-r-[9px] border-t-[15px] border-l-transparent border-r-transparent border-t-amber-300 drop-shadow-[0_0_8px_rgba(253,224,71,0.95)]" />
+
+        {/* DigiWheel with Neon Marquee Bulbs */}
+        <div className="relative p-2.5 rounded-full bg-gradient-to-b from-amber-200 via-pink-500 to-amber-700 shadow-[0_0_30px_rgba(244,114,182,0.55)]">
+          <MarqueeBulbRing count={18} colorA="#F472B6" colorB="#FEF08A" />
+          <div className="relative w-40 h-40 rounded-full overflow-hidden border-2 border-amber-100">
             <svg
               viewBox="0 0 200 200"
               className="w-full h-full transition-transform duration-[2100ms] ease-out"
@@ -176,7 +200,7 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
               })}
             </svg>
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="w-14 h-14 rounded-full bg-gradient-to-b from-[#7F1D1D] to-[#450A0A] border-2 border-amber-300 flex flex-col items-center justify-center text-center shadow">
+              <div className="w-14 h-14 rounded-full bg-gradient-to-b from-[#991B1B] to-[#450A0A] border-2 border-amber-200 flex flex-col items-center justify-center text-center shadow-[0_0_16px_rgba(250,204,21,0.75)]">
                 <span className="font-display font-extrabold italic text-[10px] text-amber-300 leading-none">
                   Funky
                 </span>
@@ -189,23 +213,30 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
         </div>
       </div>
 
-      {/* Betting Board matching Screenshot 5 */}
-      <div className="p-3 space-y-2 overflow-y-auto flex-1">
+      {/* Betting Board */}
+      <div className="p-3 space-y-2 overflow-y-auto flex-1 bg-gradient-to-b from-[#540B0B] to-[#360606]">
+        {lastWin > 0 && (
+          <WinBurstBanner
+            amount={lastWin}
+            label={statusMsg || (language === 'bn' ? 'ডিস্কো বোনাস জয়!' : 'FUNKY TIME WIN!')}
+          />
+        )}
+
         {/* Top Row: 1 & BAR */}
         <div className="grid grid-cols-2 gap-1.5">
           {[
-            { id: '1', label: '1', bg: 'bg-[#947632]' },
-            { id: 'BAR', label: 'BAR', bg: 'bg-[#466E2E]' },
+            { id: '1', label: '1', bg: 'bg-gradient-to-b from-[#B38E3E] to-[#7D6022]' },
+            { id: 'BAR', label: 'BAR', bg: 'bg-gradient-to-b from-[#558A37] to-[#375C22]' },
           ].map((b) => (
             <button
               key={b.id}
               type="button"
               onClick={() => placeBet(b.id)}
-              className={`relative h-10 rounded-lg ${b.bg} border border-amber-200/40 font-display font-extrabold text-lg text-amber-100 hover:brightness-110 active:scale-95 transition-transform`}
+              className={`relative overflow-hidden h-10 rounded-lg ${b.bg} border border-amber-200/60 font-display font-extrabold text-lg text-amber-100 hover:brightness-115 active:scale-95 transition-all shadow`}
             >
-              {b.label}
+              <span className="relative z-10">{b.label}</span>
               {bets[b.id] ? (
-                <span className="absolute -top-1.5 -right-1 px-1.5 rounded-full bg-amber-400 text-black text-[9px] font-bold">
+                <span className="absolute top-1 right-1 px-1.5 rounded-full bg-amber-300 text-black text-[9px] font-extrabold shadow">
                   {bets[b.id]}
                 </span>
               ) : null}
@@ -222,11 +253,11 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
                   key={cell.id}
                   type="button"
                   onClick={() => placeBet(cell.id)}
-                  className={`relative h-9 rounded-md ${cell.color} border border-amber-200/35 font-display font-extrabold text-sm text-amber-100 hover:brightness-110 active:scale-95 transition-transform`}
+                  className={`relative h-9 rounded-md ${cell.color} border border-amber-200/45 font-display font-extrabold text-sm text-amber-100 hover:brightness-115 active:scale-95 transition-all shadow-sm`}
                 >
                   {cell.id}
                   {bets[cell.id] ? (
-                    <span className="absolute -top-1 -right-1 px-1 rounded-full bg-amber-400 text-black text-[9px] font-bold">
+                    <span className="absolute -top-1 -right-1 px-1 rounded-full bg-amber-300 text-black text-[9px] font-extrabold shadow">
                       {bets[cell.id]}
                     </span>
                   ) : null}
@@ -239,19 +270,23 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
         {/* Bottom 3 Disco Bonus Buttons */}
         <div className="grid grid-cols-3 gap-1.5">
           {[
-            { id: 'DISCO', label: 'DISCO', bg: 'bg-[#4B587C]' },
-            { id: 'STAYIN_ALIVE', label: "STAYIN' ALIVE", bg: 'bg-[#2B706B]' },
-            { id: 'VIP_DISCO', label: 'VIP DISCO', bg: 'bg-[#8F3535]' },
+            { id: 'DISCO', label: 'DISCO', bg: 'bg-gradient-to-b from-[#5A6B99] to-[#3B4769]' },
+            { id: 'STAYIN_ALIVE', label: "STAYIN' ALIVE", bg: 'bg-gradient-to-b from-[#348B85] to-[#1E5954]' },
+            { id: 'VIP_DISCO', label: 'VIP DISCO', bg: 'bg-gradient-to-b from-[#B33D3D] to-[#782323]' },
           ].map((bonus) => (
             <button
               key={bonus.id}
               type="button"
               onClick={() => placeBet(bonus.id)}
-              className={`relative h-12 rounded-lg ${bonus.bg} border border-amber-200/45 font-display font-extrabold text-[11px] text-amber-100 px-1 text-center leading-tight hover:brightness-110 active:scale-95 transition-transform`}
+              className={`relative overflow-hidden h-12 rounded-lg ${bonus.bg} border border-amber-200/60 font-display font-extrabold text-[11px] text-amber-100 px-1 text-center leading-tight hover:brightness-115 active:scale-95 transition-all shadow-md`}
             >
-              {bonus.label}
+              <div
+                className="absolute inset-0 w-1/3 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-jaya-shimmer pointer-events-none"
+                aria-hidden="true"
+              />
+              <span className="relative z-10">{bonus.label}</span>
               {bets[bonus.id] ? (
-                <span className="absolute -top-1.5 -right-1 px-1.5 rounded-full bg-amber-400 text-black text-[9px] font-bold">
+                <span className="absolute top-0.5 right-0.5 px-1.5 rounded-full bg-amber-300 text-black text-[9px] font-extrabold shadow">
                   {bets[bonus.id]}
                 </span>
               ) : null}
@@ -259,7 +294,7 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
           ))}
         </div>
 
-        {statusMsg && (
+        {statusMsg && lastWin === 0 && (
           <div className="rounded-lg bg-black/45 px-3 py-1.5 text-center text-xs font-bold text-amber-200">
             {statusMsg}
           </div>
@@ -270,7 +305,7 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
           <button
             type="button"
             onClick={() => setBets({})}
-            className="w-9 h-9 rounded-full bg-black/35 border border-amber-200/30 flex items-center justify-center"
+            className="w-9 h-9 rounded-full bg-black/40 border border-amber-200/40 flex items-center justify-center hover:bg-black/60"
             title="Clear"
           >
             <RotateCcw className="w-4 h-4" />
@@ -281,11 +316,14 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
               <button
                 key={v}
                 type="button"
-                onClick={() => setChip(v)}
-                className={`px-2.5 py-1.5 rounded-full text-xs font-display font-bold ${
+                onClick={() => {
+                  playArcadeSound('chip', muted);
+                  setChip(v);
+                }}
+                className={`px-2.5 py-1.5 rounded-full text-xs font-display font-bold border transition-all ${
                   chip === v
-                    ? 'bg-amber-400 text-black'
-                    : 'bg-black/35 text-amber-200 border border-amber-300/30'
+                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-black border-white shadow-[0_0_12px_rgba(253,224,71,0.75)]'
+                    : 'bg-black/40 text-amber-200 border-amber-300/35'
                 }`}
               >
                 {v}
@@ -297,7 +335,7 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
             type="button"
             onClick={spinDigiWheel}
             disabled={spinning}
-            className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#2A0509] font-display font-extrabold text-xs disabled:opacity-55"
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-amber-500 hover:brightness-110 text-[#2A0509] font-display font-extrabold text-xs shadow-[0_0_16px_rgba(250,204,21,0.65)] disabled:opacity-55"
           >
             {spinning ? '...' : 'SPIN'}
           </button>
