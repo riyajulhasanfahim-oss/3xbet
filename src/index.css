@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Hind Siliguri", "Outfit", system-ui, -apple-system, sans-serif;
+  }
+
+  .font-display {
+    font-family: "Outfit", "Hind Siliguri", system-ui, sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes jaya-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-jaya-marquee {
+  display: flex;
+  width: max-content;
+  animation: jaya-marquee 24s linear infinite;
+}
+
+.animate-jaya-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-jaya-marquee {
+    animation: none;
+  }
+}
+
+/* Hide scrollbars on horizontal category strip while keeping touch scroll smooth */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

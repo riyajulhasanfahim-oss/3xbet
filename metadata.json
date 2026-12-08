@@ -1,0 +1,8 @@
+{
+  "name": "JAYA9 - Cricket Exchange & Gaming Portal",
+  "description": "বিশ্বস্ত ক্রিকেট এক্সচেঞ্জ, লাইভ ক্যাসিনো, স্লট এবং ক্র্যাশ গেমিং প্ল্যাটফর্ম।",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
