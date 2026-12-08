@@ -1,5 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Megaphone, Menu, Search, Wallet, X } from 'lucide-react';
+import {
+  Flame,
+  Home,
+  Mail,
+  Megaphone,
+  Menu,
+  Search,
+  Smartphone,
+  User,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { AuthModalTab, AuthWalletModal } from './components/AuthWalletModal';
 import { GameGrid } from './components/GameGrid';
 import { GamePlayModal } from './components/GamePlayModal';
@@ -12,14 +23,21 @@ import {
   Jaya9Logo,
 } from './components/JayaIcons';
 import { LiveChatWidget } from './components/LiveChatWidget';
+import { MemberDepositView } from './components/MemberDepositView';
+import { MemberNoticesModal, MemberNoticeType } from './components/MemberNoticesModal';
+import { MemberProfileView, ProfileSubPanel } from './components/MemberProfileView';
+import { MemberPromosView } from './components/MemberPromosView';
+import { MemberReferralView } from './components/MemberReferralView';
 import { InfoModalType, PromoReferralModal } from './components/PromoReferralModal';
 import { SidebarDrawer } from './components/SidebarDrawer';
 import { CATEGORY_TABS, GAMES_CATALOG, UI_COPY } from './data/jaya9Data';
 import {
+  BankAccountInfo,
   CategoryId,
   DrawerNavId,
   GameItem,
   Language,
+  MemberPageView,
   UserSession,
   WalletTransaction,
 } from './types/jaya9';
@@ -62,6 +80,16 @@ export default function App() {
   const [drawerActiveNav, setDrawerActiveNav] = useState<DrawerNavId>('home');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Member View & Gating State
+  const [activeMemberView, setActiveMemberView] = useState<MemberPageView>('home');
+  const [pendingMemberView, setPendingMemberView] = useState<MemberPageView | null>(null);
+  const [preselectedPromoBonus, setPreselectedPromoBonus] = useState<string>('none');
+  const [noticeModal, setNoticeModal] = useState<MemberNoticeType>(null);
+  const [hasShownDepositNotice, setHasShownDepositNotice] = useState(false);
+  const [profileSubPanel, setProfileSubPanel] = useState<ProfileSubPanel>(null);
+  const [chatOpenSignal, setChatOpenSignal] = useState(0);
+  const [authGateNotice, setAuthGateNotice] = useState('');
+
   // Modals
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [authModal, setAuthModal] = useState<{ open: boolean; tab: AuthModalTab }>({
@@ -100,7 +128,8 @@ export default function App() {
   }, [transactions]);
 
   const copy = UI_COPY[language];
-  const demoBalance = session?.balance ?? 1500;
+  const demoBalance = session ? session.balance : 1500;
+  const unreadInboxCount = (session?.inboxMessages || []).filter((m) => !m.read).length;
 
   const filteredGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -118,42 +147,99 @@ export default function App() {
     setLanguage((prev) => (prev === 'bn' ? 'en' : 'bn'));
   };
 
+  const openAuthPrompt = (tab: AuthModalTab, notice?: string) => {
+    setAuthGateNotice(notice || '');
+    setAuthModal({ open: true, tab });
+  };
+
+  const openMemberView = (view: MemberPageView, subPanel?: ProfileSubPanel) => {
+    if (view === 'home') {
+      setActiveMemberView('home');
+      return;
+    }
+
+    if (!session) {
+      setPendingMemberView(view);
+      if (subPanel) setProfileSubPanel(subPanel);
+      openAuthPrompt(
+        'register',
+        language === 'bn'
+          ? 'আমানত, প্রমোশন, সুপারিশ ও প্রোফাইল দেখতে অনুগ্রহ করে নিবন্ধন করুন অথবা প্রবেশ করুন।'
+          : 'Please register or log in first to view Deposit, Promotions, Referral & Profile.'
+      );
+      return;
+    }
+
+    if (subPanel) setProfileSubPanel(subPanel);
+    setActiveMemberView(view);
+    if (view === 'deposit' && !hasShownDepositNotice) {
+      setHasShownDepositNotice(true);
+      setNoticeModal('important');
+    }
+  };
+
   const handleDrawerSelect = (id: DrawerNavId) => {
     setDrawerActiveNav(id);
     if (id === 'home') {
+      setActiveMemberView('home');
       setActiveCategory('hot');
       return;
     }
-    if (id === 'promotions' || id === 'referral') {
-      setInfoModal(id);
+    if (id === 'promotions') {
+      openMemberView('promotions');
       return;
     }
+    if (id === 'referral') {
+      openMemberView('referral');
+      return;
+    }
+    setActiveMemberView('home');
     setActiveCategory(id);
   };
 
   const handleBannerAction = (target: 'deposit' | 'cricket' | 'crash') => {
     if (target === 'deposit') {
-      setAuthModal({ open: true, tab: 'deposit' });
+      openMemberView('deposit');
     } else if (target === 'cricket') {
+      setActiveMemberView('home');
       setActiveCategory('cricket');
       setDrawerActiveNav('cricket');
     } else if (target === 'crash') {
+      setActiveMemberView('home');
       setActiveCategory('crash');
       setDrawerActiveNav('crash');
     }
   };
 
   const handleUpdateBalance = (delta: number) => {
+    if (!session) return;
     setSession((prev) => {
-      const base: UserSession = prev ?? {
-        username: 'Guest',
-        phone: '01700000000',
-        balance: 1500,
-        bonusClaimed: 0,
-      };
+      if (!prev) return prev;
+      const absDelta = Math.abs(delta);
+      const nextBalance = Math.max(0, prev.balance + delta);
+      const nextTurnover = (prev.turnoverCompleted ?? 0) + (delta < 0 ? absDelta : 0);
+      const nextBets =
+        selectedGame && absDelta > 0
+          ? [
+              {
+                id: `bet-${Date.now()}`,
+                gameTitle: selectedGame.title,
+                stake: delta < 0 ? absDelta : 0,
+                payout: delta > 0 ? absDelta : 0,
+                createdAt: new Date().toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              },
+              ...(prev.betRecords || []).slice(0, 19),
+            ]
+          : prev.betRecords || [];
+
       return {
-        ...base,
-        balance: Math.max(0, base.balance + delta),
+        ...prev,
+        balance: nextBalance,
+        turnoverCompleted: nextTurnover,
+        betRecords: nextBets,
       };
     });
   };
@@ -162,19 +248,16 @@ export default function App() {
     amount: number,
     bonus: number,
     channel: WalletTransaction['channel'],
-    trxId: string
+    trxId: string,
+    subChannel?: WalletTransaction['subChannel']
   ) => {
     setSession((prev) => {
-      const base: UserSession = prev ?? {
-        username: '3XPlayer',
-        phone: '01700000000',
-        balance: 1500,
-        bonusClaimed: 0,
-      };
+      if (!prev) return prev;
       return {
-        ...base,
-        balance: base.balance + amount + bonus,
-        bonusClaimed: base.bonusClaimed + bonus,
+        ...prev,
+        balance: prev.balance + amount + bonus,
+        bonusClaimed: prev.bonusClaimed + bonus,
+        turnoverRequired: (prev.turnoverRequired ?? 0) + amount + bonus,
       };
     });
     setTransactions((prev) => [
@@ -182,6 +265,7 @@ export default function App() {
         id: `tx-${Date.now()}`,
         type: 'deposit',
         channel,
+        subChannel,
         amount,
         bonus,
         trxId,
@@ -197,15 +281,10 @@ export default function App() {
     accountNo: string
   ) => {
     setSession((prev) => {
-      const base: UserSession = prev ?? {
-        username: '3XPlayer',
-        phone: accountNo,
-        balance: 1500,
-        bonusClaimed: 0,
-      };
+      if (!prev) return prev;
       return {
-        ...base,
-        balance: Math.max(0, base.balance - amount),
+        ...prev,
+        balance: Math.max(0, prev.balance - amount),
       };
     });
     setTransactions((prev) => [
@@ -220,6 +299,138 @@ export default function App() {
       },
       ...prev.slice(0, 19),
     ]);
+  };
+
+  const handleClaimVoucher = (rawCode: string): { ok: boolean; message: string } => {
+    const code = rawCode.trim().toUpperCase();
+    const rewardAmount = code === 'WELCOME500' ? 500 : code === '3XBET100' ? 100 : 0;
+    if (!rewardAmount) {
+      return {
+        ok: false,
+        message:
+          language === 'bn'
+            ? 'সঠিক ভাউচার কোড নয়। চেষ্টা করুন: 3XBET100 বা WELCOME500'
+            : 'Invalid voucher code. Try 3XBET100 or WELCOME500.',
+      };
+    }
+    if ((session?.vouchersClaimed || []).includes(code)) {
+      return {
+        ok: false,
+        message:
+          language === 'bn'
+            ? 'এই ভাউচার কোডটি ইতোমধ্যে ব্যবহার করা হয়েছে।'
+            : 'This voucher code has already been claimed.',
+      };
+    }
+    setSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            balance: prev.balance + rewardAmount,
+            bonusClaimed: prev.bonusClaimed + rewardAmount,
+            vouchersClaimed: [...(prev.vouchersClaimed || []), code],
+          }
+        : prev
+    );
+    setTransactions((prev) => [
+      {
+        id: `tx-v-${Date.now()}`,
+        type: 'voucher',
+        channel: 'Voucher',
+        amount: rewardAmount,
+        bonus: rewardAmount,
+        trxId: code,
+        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+      ...prev.slice(0, 19),
+    ]);
+    return {
+      ok: true,
+      message:
+        language === 'bn'
+          ? `অভিনন্দন! ৳${rewardAmount} ভাউচার বোনাস আপনার ওয়ালেটে যুক্ত হয়েছে।`
+          : `Congrats! ৳${rewardAmount} voucher credit added to your wallet.`,
+    };
+  };
+
+  const handleClaimDailyReward = (): { ok: boolean; message: string } => {
+    const todayKey = `DAILY_${new Date().toISOString().slice(0, 10)}`;
+    if ((session?.vouchersClaimed || []).includes(todayKey)) {
+      return {
+        ok: false,
+        message:
+          language === 'bn'
+            ? 'আজকের দৈনিক পুরস্কার ইতোমধ্যে নেওয়া হয়েছে।'
+            : 'Today’s daily reward has already been collected.',
+      };
+    }
+    setSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            balance: prev.balance + 50,
+            bonusClaimed: prev.bonusClaimed + 50,
+            vouchersClaimed: [...(prev.vouchersClaimed || []), todayKey],
+          }
+        : prev
+    );
+    setTransactions((prev) => [
+      {
+        id: `tx-r-${Date.now()}`,
+        type: 'bonus',
+        channel: 'Bonus',
+        amount: 50,
+        bonus: 50,
+        trxId: 'DAILY50',
+        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+      ...prev.slice(0, 19),
+    ]);
+    return {
+      ok: true,
+      message:
+        language === 'bn'
+          ? 'দৈনিক পুরস্কার ৳৫০ আপনার প্রধান ওয়ালেটে যুক্ত হয়েছে!'
+          : '৳50 daily reward credited to your Main Wallet!',
+    };
+  };
+
+  const handleSaveBankAccount = (bank: BankAccountInfo) => {
+    setSession((prev) => (prev ? { ...prev, bankAccount: bank } : prev));
+  };
+
+  const handleChangePassword = (
+    oldPass: string,
+    newPass: string
+  ): { ok: boolean; message: string } => {
+    if (session?.password && oldPass !== session.password) {
+      return {
+        ok: false,
+        message:
+          language === 'bn'
+            ? 'বর্তমান পাসওয়ার্ড সঠিক নয়।'
+            : 'Current password does not match.',
+      };
+    }
+    setSession((prev) => (prev ? { ...prev, password: newPass } : prev));
+    return {
+      ok: true,
+      message:
+        language === 'bn'
+          ? 'পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে!'
+          : 'Password updated successfully!',
+    };
+  };
+
+  const handleMarkInboxRead = () => {
+    setSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            inboxMessages: (prev.inboxMessages || []).map((m) => ({ ...m, read: true })),
+          }
+        : prev
+    );
   };
 
   const activeCategoryMeta = CATEGORY_TABS.find((c) => c.id === activeCategory);
@@ -272,6 +483,7 @@ export default function App() {
               href="#top"
               onClick={(e) => {
                 e.preventDefault();
+                setActiveMemberView('home');
                 setActiveCategory('hot');
                 setDrawerActiveNav('home');
               }}
@@ -286,6 +498,7 @@ export default function App() {
             href="#top"
             onClick={(e) => {
               e.preventDefault();
+              setActiveMemberView('home');
               setActiveCategory('hot');
               setDrawerActiveNav('home');
             }}
@@ -294,11 +507,12 @@ export default function App() {
             <Jaya9Logo className="h-7" />
           </a>
 
-          {/* Desktop Zone 2: 5 concise single-line text links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-white/90">
+          {/* Desktop Zone 2: Navigation Links */}
+          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-white/90">
             <button
               type="button"
               onClick={() => {
+                setActiveMemberView('home');
                 setActiveCategory('cricket');
                 setDrawerActiveNav('cricket');
               }}
@@ -309,6 +523,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
+                setActiveMemberView('home');
                 setActiveCategory('casino');
                 setDrawerActiveNav('casino');
               }}
@@ -318,198 +533,379 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setActiveCategory('slot');
-                setDrawerActiveNav('slot');
-              }}
-              className="hover:text-amber-300 transition-colors whitespace-nowrap shrink-0"
-            >
-              {language === 'bn' ? 'স্লট' : 'Slots'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setInfoModal('promotions')}
-              className="hover:text-amber-300 transition-colors whitespace-nowrap shrink-0"
+              onClick={() => openMemberView('promotions')}
+              className={`hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 ${
+                activeMemberView === 'promotions' ? 'text-amber-300 font-bold' : ''
+              }`}
             >
               {language === 'bn' ? 'প্রমোশন' : 'Promotions'}
             </button>
             <button
               type="button"
-              onClick={() => setInfoModal('referral')}
-              className="hover:text-amber-300 transition-colors whitespace-nowrap shrink-0"
+              onClick={() => openMemberView('deposit')}
+              className={`hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 ${
+                activeMemberView === 'deposit' || activeMemberView === 'withdraw'
+                  ? 'text-amber-300 font-bold'
+                  : ''
+              }`}
+            >
+              {language === 'bn' ? 'আমানত' : 'Deposit'}
+            </button>
+            <button
+              type="button"
+              onClick={() => openMemberView('referral')}
+              className={`hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 ${
+                activeMemberView === 'referral' ? 'text-amber-300 font-bold' : ''
+              }`}
             >
               {language === 'bn' ? 'সুপারিশ' : 'Referral'}
             </button>
-          </nav>
-
-          {/* Zone 3: Direct Deposit & Wallet Button */}
-          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setAuthModal({ open: true, tab: 'deposit' })}
-              className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-[#ED6E0A] hover:bg-[#d96207] text-white text-xs font-bold tabular-nums whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-sm"
+              onClick={() => openMemberView('profile')}
+              className={`hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 ${
+                activeMemberView === 'profile' ? 'text-amber-300 font-bold' : ''
+              }`}
             >
-              <Wallet className="w-3.5 h-3.5" />
-              <span>
-                {copy.depositBtn} · ৳{demoBalance.toLocaleString()}
-              </span>
+              {language === 'bn' ? 'প্রোফাইল' : 'Profile'}
             </button>
-          </div>
+          </nav>
+
+          {/* Zone 3: Member Icons (Download, Inbox, Wallet) OR Guest Register Prompt */}
+          {session ? (
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setInfoModal('app')}
+                aria-label="Download App"
+                className="w-9 h-9 rounded-lg hover:bg-white/10 flex items-center justify-center text-white/85 hover:text-white"
+              >
+                <Smartphone className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => openMemberView('profile', 'inbox')}
+                aria-label="Inbox Messages"
+                className="relative w-9 h-9 rounded-lg hover:bg-white/10 flex items-center justify-center text-white/85 hover:text-white"
+              >
+                <Mail className="w-5 h-5" />
+                {unreadInboxCount > 0 && (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#ED6E0A]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => openMemberView('deposit')}
+                className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#ED6E0A] hover:bg-[#d96207] text-white text-xs font-bold tabular-nums whitespace-nowrap shrink-0 flex items-center gap-1 shadow-sm"
+              >
+                <Wallet className="w-3.5 h-3.5" />
+                <span>৳{session.balance.toFixed(0)}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => openAuthPrompt('login')}
+                className="hidden sm:inline-flex px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold whitespace-nowrap"
+              >
+                {copy.loginBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  openAuthPrompt(
+                    'register',
+                    language === 'bn'
+                      ? 'আমানত, প্রমোশন ও প্রোফাইল সুবিধা আনলক করতে নিবন্ধন করুন!'
+                      : 'Register now to unlock Deposit, Promotions & Member Center!'
+                  )
+                }
+                className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-[#ED6E0A] hover:bg-[#d96207] text-white text-xs font-bold whitespace-nowrap shrink-0 shadow-sm"
+              >
+                {language === 'bn' ? 'নিবন্ধন করুন' : 'Register'}
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
-      {/* Main Content */}
-      <main id="top" className="flex-1">
-        {/* Hero Promotional Carousel */}
-        <HeroCarousel language={language} onAction={handleBannerAction} />
+      {/* Main Content Area: Member Pages (gated) OR Public Lobby */}
+      {session && activeMemberView === 'profile' ? (
+        <MemberProfileView
+          language={language}
+          session={session}
+          transactions={transactions}
+          initialSubPanel={profileSubPanel}
+          onClearInitialSubPanel={() => setProfileSubPanel(null)}
+          onNavigate={(v) => openMemberView(v)}
+          onOpenChat={() => setChatOpenSignal((n) => n + 1)}
+          onOpenAppDownload={() => setInfoModal('app')}
+          onClaimVoucher={handleClaimVoucher}
+          onClaimDailyReward={handleClaimDailyReward}
+          onSaveBankAccount={handleSaveBankAccount}
+          onChangePassword={handleChangePassword}
+          onMarkInboxRead={handleMarkInboxRead}
+          onLogout={() => {
+            setSession(null);
+            setActiveMemberView('home');
+            setPendingMemberView(null);
+            setHasShownDepositNotice(false);
+          }}
+        />
+      ) : session && (activeMemberView === 'deposit' || activeMemberView === 'withdraw') ? (
+        <MemberDepositView
+          mode={activeMemberView}
+          language={language}
+          session={session}
+          preselectedBonus={preselectedPromoBonus}
+          onModeChange={(nextMode) => setActiveMemberView(nextMode)}
+          onOpenNotice={(t) => setNoticeModal(t)}
+          onOpenChat={() => setChatOpenSignal((n) => n + 1)}
+          onDepositSuccess={handleDepositSuccess}
+          onWithdrawSuccess={handleWithdrawSuccess}
+        />
+      ) : session && activeMemberView === 'promotions' ? (
+        <MemberPromosView
+          language={language}
+          onApplyPromo={(bonusKey) => {
+            setPreselectedPromoBonus(bonusKey);
+            openMemberView('deposit');
+          }}
+        />
+      ) : session && activeMemberView === 'referral' ? (
+        <MemberReferralView
+          language={language}
+          session={session}
+          transactions={transactions}
+        />
+      ) : (
+        <main id="top" className="flex-1">
+          {/* Guest Prompt Strip if not logged in */}
+          {!session && (
+            <div className="bg-amber-50 border-b border-amber-200 px-3 py-2 text-xs text-amber-950">
+              <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">
+                  {language === 'bn'
+                    ? 'আমানত, উত্তোলন, ৩৫০% প্রমোশন, সুপারিশ ও প্রোফাইল দেখতে অ্যাকাউন্ট খুলুন।'
+                    : 'Register an account to access Deposit, Withdraw, 350% Promos, Referral & Profile.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openAuthPrompt('register')}
+                  className="px-3 py-1 rounded bg-[#ED6E0A] hover:bg-[#d96207] text-white font-bold text-xs shrink-0"
+                >
+                  {language === 'bn' ? 'নিবন্ধন করুন' : 'Register Now'}
+                </button>
+              </div>
+            </div>
+          )}
 
-        {/* Announcement Marquee Bar matching Screenshot 1 */}
-        <div className="bg-[#2D328C] text-white h-9 flex items-center overflow-hidden">
-          <div className="max-w-7xl mx-auto w-full flex items-center px-2.5 sm:px-4 gap-2.5">
-            <Megaphone className="w-4 h-4 text-white shrink-0" aria-hidden="true" />
-            <div className="flex-1 overflow-hidden relative">
-              <div className="animate-jaya-marquee text-xs sm:text-sm font-medium whitespace-nowrap">
-                <span className="pr-12">{copy.marqueeText}</span>
-                <span className="pr-12" aria-hidden="true">
-                  {copy.marqueeText}
+          {/* Hero Promotional Carousel */}
+          <HeroCarousel language={language} onAction={handleBannerAction} />
+
+          {/* Announcement Marquee Bar */}
+          <div className="bg-[#2D328C] text-white h-9 flex items-center overflow-hidden">
+            <div className="max-w-7xl mx-auto w-full flex items-center px-2.5 sm:px-4 gap-2.5">
+              <Megaphone className="w-4 h-4 text-white shrink-0" aria-hidden="true" />
+              <div className="flex-1 overflow-hidden relative">
+                <div className="animate-jaya-marquee text-xs sm:text-sm font-medium whitespace-nowrap">
+                  <span className="pr-12">{copy.marqueeText}</span>
+                  <span className="pr-12" aria-hidden="true">
+                    {copy.marqueeText}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Horizontal Category Tabs Strip */}
+          <div className="bg-white border-b border-slate-200 shadow-xs">
+            <div className="max-w-7xl mx-auto flex items-stretch overflow-x-auto no-scrollbar">
+              {CATEGORY_TABS.map((cat) => {
+                const isActive = activeCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveCategory(cat.id);
+                      setDrawerActiveNav(cat.id);
+                    }}
+                    className={`min-w-[82px] sm:min-w-[104px] flex-1 py-2.5 px-2 flex flex-col items-center justify-center gap-1 border-r border-slate-100 last:border-r-0 transition-colors duration-150 shrink-0 ${
+                      isActive
+                        ? 'bg-[#ED6E0A] text-white'
+                        : 'bg-white text-[#ED6E0A] hover:bg-orange-50/60'
+                    }`}
+                  >
+                    <CategoryIcon id={cat.id} active={isActive} className="w-7 h-7" />
+                    <span className="text-[12px] sm:text-[13px] font-semibold leading-tight whitespace-nowrap">
+                      {language === 'bn' ? cat.labelBn : cat.labelEn}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Games Showcase Section */}
+          <section className="max-w-7xl mx-auto px-2.5 sm:px-4 pt-3.5 sm:pt-5">
+            {/* Compact Utility Bar (search + desktop language/register access) */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#1E2235]">
+                <span>
+                  {activeCategoryMeta
+                    ? language === 'bn'
+                      ? activeCategoryMeta.labelBn
+                      : activeCategoryMeta.labelEn
+                    : ''}
+                </span>
+                <span className="text-slate-400 font-normal text-xs tabular-nums">
+                  ({filteredGames.length} {copy.allGamesCount})
                 </span>
               </div>
-            </div>
-          </div>
-        </div>
 
-        {/* Horizontal Category Tabs Strip matching Screenshot 1 */}
-        <div className="bg-white border-b border-slate-200 shadow-xs">
-          <div className="max-w-7xl mx-auto flex items-stretch overflow-x-auto no-scrollbar">
-            {CATEGORY_TABS.map((cat) => {
-              const isActive = activeCategory === cat.id;
-              return (
+              <div className="flex items-center gap-2 ml-auto">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={copy.searchPlaceholder}
+                    className="w-36 sm:w-52 pl-8 pr-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#2D328C]"
+                  />
+                </div>
+
                 <button
-                  key={cat.id}
                   type="button"
-                  onClick={() => {
-                    setActiveCategory(cat.id);
-                    setDrawerActiveNav(cat.id);
-                  }}
-                  className={`min-w-[82px] sm:min-w-[104px] flex-1 py-2.5 px-2 flex flex-col items-center justify-center gap-1 border-r border-slate-100 last:border-r-0 transition-colors duration-150 shrink-0 ${
-                    isActive
-                      ? 'bg-[#ED6E0A] text-white'
-                      : 'bg-white text-[#ED6E0A] hover:bg-orange-50/60'
-                  }`}
+                  onClick={toggleLanguage}
+                  className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium hover:bg-slate-50 shrink-0"
                 >
-                  <CategoryIcon id={cat.id} active={isActive} className="w-7 h-7" />
-                  <span className="text-[12px] sm:text-[13px] font-semibold leading-tight whitespace-nowrap">
-                    {language === 'bn' ? cat.labelBn : cat.labelEn}
-                  </span>
+                  <BangladeshFlagIcon className="w-4 h-4" />
+                  <span>{language === 'bn' ? 'বাংলা / EN' : 'EN / বাংলা'}</span>
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Games Showcase Section */}
-        <section className="max-w-7xl mx-auto px-2.5 sm:px-4 pt-3.5 sm:pt-5">
-          {/* Compact Utility Bar (search + desktop language/register access) */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#1E2235]">
-              <span>
-                {activeCategoryMeta
-                  ? language === 'bn'
-                    ? activeCategoryMeta.labelBn
-                    : activeCategoryMeta.labelEn
-                  : ''}
-              </span>
-              <span className="text-slate-400 font-normal text-xs tabular-nums">
-                ({filteredGames.length} {copy.allGamesCount})
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 ml-auto">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={copy.searchPlaceholder}
-                  className="w-36 sm:w-52 pl-8 pr-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#2D328C]"
-                />
+                {!session && (
+                  <button
+                    type="button"
+                    onClick={() => openAuthPrompt('register')}
+                    className="hidden md:inline-flex px-3.5 py-1.5 rounded-lg bg-[#E66400] hover:bg-[#cf5900] text-white text-xs font-bold whitespace-nowrap shrink-0"
+                  >
+                    {copy.registerBtn}
+                  </button>
+                )}
               </div>
-
-              {/* Desktop-only Language & Register actions (mobile has bottom fixed bar) */}
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium hover:bg-slate-50 shrink-0"
-              >
-                <BangladeshFlagIcon className="w-4 h-4" />
-                <span>{language === 'bn' ? 'বাংলা / EN' : 'EN / বাংলা'}</span>
-              </button>
-              {!session && (
-                <button
-                  type="button"
-                  onClick={() => setAuthModal({ open: true, tab: 'register' })}
-                  className="hidden md:inline-flex px-3.5 py-1.5 rounded-lg bg-[#E66400] hover:bg-[#cf5900] text-white text-xs font-bold whitespace-nowrap shrink-0"
-                >
-                  {copy.registerBtn}
-                </button>
-              )}
             </div>
-          </div>
 
-          <GameGrid
-            games={filteredGames}
+            <GameGrid
+              games={filteredGames}
+              language={language}
+              onSelectGame={(game) => setSelectedGame(game)}
+            />
+          </section>
+
+          {/* Informational Content & Footer Section */}
+          <InfoFooterSection
             language={language}
-            onSelectGame={(game) => setSelectedGame(game)}
+            onOpenAbout={() => setInfoModal('about')}
           />
-        </section>
+        </main>
+      )}
 
-        {/* Informational Content & Footer Section */}
-        <InfoFooterSection
-          language={language}
-          onOpenAbout={() => setInfoModal('about')}
-        />
-      </main>
-
-      {/* Mobile Fixed Bottom 3-Segment Action Bar matching Screenshot 1 */}
-      <nav
-        aria-label={language === 'bn' ? 'নিচের অ্যাকশন বার' : 'Bottom Action Bar'}
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-12 grid grid-cols-3 shadow-[0_-2px_10px_rgba(0,0,0,0.12)]"
-      >
-        <button
-          type="button"
-          onClick={toggleLanguage}
-          className="bg-[#E5E5E5] active:bg-[#d8d8d8] px-2 flex items-center justify-center gap-2 text-left"
+      {/* Fixed Bottom Navigation: 4-Tab Member Nav when Logged In OR 3-Tab Guest Bar */}
+      {session ? (
+        <nav
+          aria-label={language === 'bn' ? 'সদস্য নেভিগেশন বার' : 'Member Navigation Bar'}
+          className="fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#45429E] text-white grid grid-cols-4 shadow-[0_-2px_10px_rgba(0,0,0,0.18)]"
         >
-          <BangladeshFlagIcon className="w-6 h-6" />
-          <div className="flex flex-col leading-tight text-[11px]">
-            <span className={language === 'en' ? 'font-bold text-[#1E2235]' : 'text-slate-600'}>
-              English
-            </span>
-            <span className={language === 'bn' ? 'font-bold text-[#1E2235]' : 'text-slate-600'}>
-              Bengali
-            </span>
-          </div>
-        </button>
+          <button
+            type="button"
+            onClick={() => openMemberView('home')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              activeMemberView === 'home' ? 'text-amber-300 font-bold' : 'text-white/90 hover:text-white'
+            }`}
+          >
+            <Home className="w-5 h-5" />
+            <span>{language === 'bn' ? 'বাড়ি' : 'Home'}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setAuthModal({ open: true, tab: 'login' })}
-          className="bg-[#424799] active:bg-[#353982] text-white font-bold text-sm flex items-center justify-center whitespace-nowrap px-2"
-        >
-          {session ? `৳ ${session.balance.toLocaleString()}` : copy.loginBtn}
-        </button>
+          <button
+            type="button"
+            onClick={() => openMemberView('promotions')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              activeMemberView === 'promotions'
+                ? 'text-amber-300 font-bold'
+                : 'text-white/90 hover:text-white'
+            }`}
+          >
+            <Flame className="w-5 h-5" />
+            <span>{language === 'bn' ? 'প্রমোশন' : 'Promotion'}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() =>
-            setAuthModal({ open: true, tab: session ? 'deposit' : 'register' })
-          }
-          className="bg-[#E66400] active:bg-[#cf5900] text-white font-bold text-sm flex items-center justify-center whitespace-nowrap px-2"
+          <button
+            type="button"
+            onClick={() => openMemberView('deposit')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              activeMemberView === 'deposit' || activeMemberView === 'withdraw'
+                ? 'text-amber-300 font-bold'
+                : 'text-white/90 hover:text-white'
+            }`}
+          >
+            <Wallet className="w-5 h-5" />
+            <span>{language === 'bn' ? 'আমানত' : 'Deposit'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openMemberView('profile')}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              activeMemberView === 'profile' || activeMemberView === 'referral'
+                ? 'text-amber-300 font-bold'
+                : 'text-white/90 hover:text-white'
+            }`}
+          >
+            <User className="w-5 h-5" />
+            <span>{language === 'bn' ? 'প্রোফাইল' : 'Profile'}</span>
+          </button>
+        </nav>
+      ) : (
+        <nav
+          aria-label={language === 'bn' ? 'নিচের অ্যাকশন বার' : 'Bottom Action Bar'}
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-12 grid grid-cols-3 shadow-[0_-2px_10px_rgba(0,0,0,0.12)]"
         >
-          {session ? copy.depositBtn : copy.registerBtn}
-        </button>
-      </nav>
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            className="bg-[#E5E5E5] active:bg-[#d8d8d8] px-2 flex items-center justify-center gap-2 text-left"
+          >
+            <BangladeshFlagIcon className="w-6 h-6" />
+            <div className="flex flex-col leading-tight text-[11px]">
+              <span className={language === 'en' ? 'font-bold text-[#1E2235]' : 'text-slate-600'}>
+                English
+              </span>
+              <span className={language === 'bn' ? 'font-bold text-[#1E2235]' : 'text-slate-600'}>
+                Bengali
+              </span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openAuthPrompt('login')}
+            className="bg-[#424799] active:bg-[#353982] text-white font-bold text-sm flex items-center justify-center whitespace-nowrap px-2"
+          >
+            {copy.loginBtn}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openAuthPrompt('register')}
+            className="bg-[#E66400] active:bg-[#cf5900] text-white font-bold text-sm flex items-center justify-center whitespace-nowrap px-2"
+          >
+            {language === 'bn' ? 'নিবন্ধন করুন' : copy.registerBtn}
+          </button>
+        </nav>
+      )}
 
       {/* Slide-out Navigation Drawer */}
       <SidebarDrawer
@@ -528,12 +924,12 @@ export default function App() {
         onUpdateBalance={handleUpdateBalance}
         onOpenDeposit={() => {
           setSelectedGame(null);
-          setAuthModal({ open: true, tab: 'deposit' });
+          openMemberView('deposit');
         }}
         onClose={() => setSelectedGame(null)}
       />
 
-      {/* Auth & 12% Deposit Bonus Modal */}
+      {/* Auth & Registration Gate Modal */}
       <AuthWalletModal
         isOpen={authModal.open}
         initialTab={authModal.tab}
@@ -541,23 +937,54 @@ export default function App() {
         session={session}
         balance={demoBalance}
         transactions={transactions}
-        onLoginSuccess={(user) => setSession(user)}
+        noticeMessage={authGateNotice}
+        onLoginSuccess={(user) => {
+          setSession(user);
+          setAuthGateNotice('');
+          const target = pendingMemberView;
+          setPendingMemberView(null);
+          window.setTimeout(() => {
+            setAuthModal((prev) => ({ ...prev, open: false }));
+            if (target && target !== 'home') {
+              setActiveMemberView(target);
+              if (target === 'deposit' && !hasShownDepositNotice) {
+                setHasShownDepositNotice(true);
+                setNoticeModal('important');
+              }
+            }
+          }, 550);
+        }}
         onDepositSuccess={handleDepositSuccess}
         onWithdrawSuccess={handleWithdrawSuccess}
-        onLogout={() => setSession(null)}
-        onClose={() => setAuthModal((prev) => ({ ...prev, open: false }))}
+        onLogout={() => {
+          setSession(null);
+          setActiveMemberView('home');
+        }}
+        onClose={() => {
+          setPendingMemberView(null);
+          setAuthGateNotice('');
+          setAuthModal((prev) => ({ ...prev, open: false }));
+        }}
       />
 
-      {/* Promotions, Referral, App Download & About Modal */}
+      {/* Important Notice & Deposit/Withdrawal Schedule Modals */}
+      <MemberNoticesModal
+        noticeType={noticeModal}
+        language={language}
+        onOpenChat={() => setChatOpenSignal((n) => n + 1)}
+        onClose={() => setNoticeModal(null)}
+      />
+
+      {/* App Download & About Modal */}
       <PromoReferralModal
         modalType={infoModal}
         language={language}
-        onClaimPromo={() => setAuthModal({ open: true, tab: 'deposit' })}
+        onClaimPromo={() => openMemberView('deposit')}
         onClose={() => setInfoModal(null)}
       />
 
       {/* Floating 24/7 Live Chat Support Widget */}
-      <LiveChatWidget language={language} />
+      <LiveChatWidget language={language} externalOpenSignal={chatOpenSignal} />
     </div>
   );
 }

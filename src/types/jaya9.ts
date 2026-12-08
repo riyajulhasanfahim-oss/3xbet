@@ -63,17 +63,52 @@ export interface PromoOffer {
   turnoverEn: string;
 }
 
+export type MemberPageView = 'home' | 'promotions' | 'deposit' | 'withdraw' | 'profile' | 'referral';
+
+export interface BankAccountInfo {
+  method: 'Nagad' | 'bKash';
+  number: string;
+  holderName: string;
+}
+
+export interface BetRecordItem {
+  id: string;
+  gameTitle: string;
+  stake: number;
+  payout: number;
+  createdAt: string;
+}
+
+export interface InboxMessageItem {
+  id: string;
+  titleBn: string;
+  titleEn: string;
+  bodyBn: string;
+  bodyEn: string;
+  createdAt: string;
+  read: boolean;
+}
+
 export interface UserSession {
   username: string;
   phone: string;
   balance: number;
   bonusClaimed: number;
+  referralCode?: string;
+  password?: string;
+  bankAccount?: BankAccountInfo;
+  vouchersClaimed?: string[];
+  turnoverRequired?: number;
+  turnoverCompleted?: number;
+  betRecords?: BetRecordItem[];
+  inboxMessages?: InboxMessageItem[];
 }
 
 export interface WalletTransaction {
   id: string;
-  type: 'deposit' | 'withdraw';
-  channel: 'bKash' | 'Nagad' | 'Rocket' | 'Upay';
+  type: 'deposit' | 'withdraw' | 'voucher' | 'bonus';
+  channel: 'bKash' | 'Nagad' | 'Rocket' | 'Upay' | 'Voucher' | 'Bonus';
+  subChannel?: 'PAYBANGLA (CASHOUT)' | 'BAJIPAY (CASHOUT)';
   amount: number;
   bonus: number;
   trxId: string;

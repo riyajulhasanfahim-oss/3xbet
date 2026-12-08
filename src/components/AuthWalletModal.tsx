@@ -21,6 +21,7 @@ interface AuthWalletModalProps {
   session: UserSession | null;
   balance: number;
   transactions: WalletTransaction[];
+  noticeMessage?: string;
   onLoginSuccess: (user: UserSession) => void;
   onDepositSuccess: (
     amount: number,
@@ -42,6 +43,8 @@ const AGENT_NUMBERS: Record<WalletTransaction['channel'], string> = {
   Nagad: '01888-552209',
   Rocket: '01977-331144',
   Upay: '01666-774420',
+  Voucher: 'SYSTEM',
+  Bonus: 'SYSTEM',
 };
 
 export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
@@ -51,6 +54,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   session,
   balance,
   transactions,
+  noticeMessage,
   onLoginSuccess,
   onDepositSuccess,
   onWithdrawSuccess,
@@ -63,7 +67,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   const [password, setPassword] = useState('');
   const [depositAmount, setDepositAmount] = useState(1000);
   const [withdrawAmount, setWithdrawAmount] = useState(500);
-  const [channel, setChannel] = useState<WalletTransaction['channel']>('bKash');
+  const [channel, setChannel] = useState<WalletTransaction['channel']>('Nagad');
   const [trxId, setTrxId] = useState('');
   const [withdrawAccount, setWithdrawAccount] = useState('017');
   const [copiedAgent, setCopiedAgent] = useState(false);
@@ -92,17 +96,38 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = username.trim() || '3XPlayer';
+    const cleanPhone = phone.trim() || '01700000000';
+    const codeSuffix = Math.floor(10000 + Math.random() * 89999);
     const nextUser: UserSession = {
       username: cleanName,
-      phone: phone.trim() || '01700000000',
-      balance: balance || 1500,
+      phone: cleanPhone,
+      balance: 0,
       bonusClaimed: 0,
+      password: password || '123456',
+      referralCode: `GM45UR${codeSuffix}`,
+      vouchersClaimed: [],
+      turnoverRequired: 0,
+      turnoverCompleted: 0,
+      betRecords: [],
+      inboxMessages: [
+        {
+          id: `welcome-${Date.now()}`,
+          titleBn: '3XBET অ্যাকাউন্টে স্বাগতম!',
+          titleEn: 'Welcome to 3XBET!',
+          bodyBn:
+            'আপনার নিবন্ধন সফল হয়েছে। এখন আমানত, ৩৫০% স্বাগতম বোনাস, সুপারিশ এবং সকল প্রোফাইল সুবিধা ব্যবহার করতে পারবেন।',
+          bodyEn:
+            'Your registration is complete. You now have full access to Deposit, 350% Welcome Bonus, Referral, and Member Center.',
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          read: false,
+        },
+      ],
     };
     onLoginSuccess(nextUser);
     setFeedback(
       language === 'bn'
-        ? `স্বাগতম ${cleanName}! আপনার ওয়ালেট এখন সক্রিয়।`
-        : `Welcome ${cleanName}! Your wallet is active.`
+        ? `স্বাগতম ${cleanName}! আপনার অ্যাকাউন্ট ও ওয়ালেট এখন সক্রিয়।`
+        : `Welcome ${cleanName}! Your account and wallet are now active.`
     );
   };
 
@@ -248,7 +273,47 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
         </div>
 
         <div className="p-4 sm:p-5 overflow-y-auto flex-1">
-          {session && (tab === 'login' || tab === 'register') ? (
+          {!session && noticeMessage && (
+            <div className="mb-3.5 rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+              {noticeMessage}
+            </div>
+          )}
+
+          {!session && (tab === 'deposit' || tab === 'withdraw' || tab === 'history') ? (
+            <div className="space-y-4 text-center py-4">
+              <div className="w-12 h-12 rounded-full bg-orange-100 text-[#ED6E0A] mx-auto flex items-center justify-center">
+                <Wallet className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="font-bold text-base text-[#1E2235]">
+                  {language === 'bn'
+                    ? 'প্রথমে অ্যাকাউন্ট নিবন্ধন করুন'
+                    : 'Please Register First'}
+                </h4>
+                <p className="text-xs text-slate-600 max-w-xs mx-auto leading-relaxed">
+                  {language === 'bn'
+                    ? 'আমানত, উত্তোলন, প্রমোশন, সুপারিশ ও প্রোফাইল সুবিধাগুলো শুধুমাত্র নিবন্ধিত সদস্যদের জন্য। একাউন্ট না থাকলে নিবন্ধন করুন।'
+                    : 'Deposit, withdrawal, promotions, referral and profile features are unlocked after registration.'}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setTab('register')}
+                  className="py-2.5 rounded-xl bg-[#ED6E0A] text-white font-bold text-sm hover:bg-[#d96207]"
+                >
+                  {language === 'bn' ? 'নিবন্ধন করুন' : 'Register Now'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('login')}
+                  className="py-2.5 rounded-xl bg-[#2D328C] text-white font-bold text-sm hover:bg-[#242875]"
+                >
+                  {language === 'bn' ? 'প্রবেশ করুন' : 'Login'}
+                </button>
+              </div>
+            </div>
+          ) : session && (tab === 'login' || tab === 'register') ? (
             <div className="space-y-4 text-center py-2">
               <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 mx-auto flex items-center justify-center">
                 <Wallet className="w-6 h-6" />

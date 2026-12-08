@@ -5,6 +5,7 @@ import { Language } from '../types/jaya9';
 
 interface LiveChatWidgetProps {
   language: Language;
+  externalOpenSignal?: number;
 }
 
 interface ChatMessage {
@@ -13,8 +14,17 @@ interface ChatMessage {
   text: string;
 }
 
-export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({ language }) => {
+export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
+  language,
+  externalOpenSignal = 0,
+}) => {
   const [isOpen, setIsOpen] = useState(false);
+
+  React.useEffect(() => {
+    if (externalOpenSignal > 0) {
+      setIsOpen(true);
+    }
+  }, [externalOpenSignal]);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
