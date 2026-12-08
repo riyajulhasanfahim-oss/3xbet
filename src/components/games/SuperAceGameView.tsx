@@ -452,7 +452,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   if (showIntro) {
     const activeSlide = INTRO_SLIDES[introSlide];
     return (
-      <div className="w-full max-w-md rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(163,230,53,0.45)] border-2 border-lime-300/70 relative flex flex-col max-h-[94vh] bg-[radial-gradient(circle_at_50%_45%,#D9F99D_0%,#84CC16_38%,#3F6212_85%,#1A2E05_100%)] text-white">
+      <div className="w-full max-w-md rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(163,230,53,0.45)] border-2 border-lime-300/70 relative flex flex-col bg-[radial-gradient(circle_at_50%_45%,#D9F99D_0%,#84CC16_38%,#3F6212_85%,#1A2E05_100%)] text-white">
         {/* Sunburst Radial Beams */}
         <div
           className="absolute inset-0 pointer-events-none opacity-35"
@@ -653,7 +653,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   // ---------------------------------------------------------------------------
   return (
     <div
-      className="w-full max-w-md rounded-2xl text-white shadow-[0_0_45px_rgba(245,158,11,0.45)] border-2 border-amber-500/70 overflow-hidden flex flex-col max-h-[94vh] relative"
+      className="w-full max-w-md rounded-2xl text-white shadow-[0_0_45px_rgba(245,158,11,0.45)] border-2 border-amber-500/70 overflow-hidden flex flex-col relative"
       style={{
         backgroundColor: '#131126',
         backgroundImage:

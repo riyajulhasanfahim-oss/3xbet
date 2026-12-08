@@ -125,7 +125,7 @@ export const MegaWheelGameView: React.FC<MegaWheelGameViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#1A0B2E] text-white shadow-[0_0_40px_rgba(168,85,247,0.5)] border-2 border-purple-400/60 overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="w-full max-w-lg rounded-2xl bg-[#1A0B2E] text-white shadow-[0_0_40px_rgba(168,85,247,0.5)] border-2 border-purple-400/60 overflow-hidden flex flex-col">
       {/* Studio Stage with spotlights & marquee ring */}
       <div className="relative bg-gradient-to-b from-[#3B0A18] via-[#270A33] to-[#1A0B2E] pt-3 pb-3 px-3 flex flex-col items-center shrink-0 overflow-hidden">
         <div

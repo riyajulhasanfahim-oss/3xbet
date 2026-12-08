@@ -146,7 +146,7 @@ export const MoneyComingGameView: React.FC<MoneyComingGameViewProps> = ({
 
   return (
     <div
-      className="w-full max-w-md rounded-2xl text-white shadow-[0_0_40px_rgba(245,158,11,0.45)] border-2 border-amber-400/80 overflow-hidden flex flex-col max-h-[94vh]"
+      className="w-full max-w-lg rounded-2xl text-white shadow-[0_0_40px_rgba(245,158,11,0.45)] border-2 border-amber-400/80 overflow-hidden flex flex-col"
       style={{
         backgroundColor: '#4A160D',
         backgroundImage:

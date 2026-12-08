@@ -198,7 +198,7 @@ export const BetswizExchangeView: React.FC<BetswizExchangeViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-white text-[#1E293B] shadow-[0_0_38px_rgba(250,204,21,0.35)] overflow-hidden flex flex-col max-h-[94vh] border-2 border-amber-400/50">
+    <div className="w-full max-w-lg rounded-2xl bg-white text-[#1E293B] shadow-[0_0_38px_rgba(250,204,21,0.35)] overflow-hidden flex flex-col border-2 border-amber-400/50">
       {/* Top Dark Stadium Exchange Bar */}
       <div className="bg-gradient-to-r from-[#141925] via-[#1E273B] to-[#141925] text-white px-3 py-2 border-b border-amber-400/25 flex items-center justify-between gap-2 shrink-0">
         <button

@@ -182,7 +182,7 @@ export const MinesArcadeGameView: React.FC<MinesArcadeGameViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#071526] text-white shadow-[0_0_45px_rgba(14,165,233,0.45)] border-2 border-cyan-400/60 overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="w-full max-w-lg rounded-2xl bg-[#071526] text-white shadow-[0_0_45px_rgba(14,165,233,0.45)] border-2 border-cyan-400/60 overflow-hidden flex flex-col">
       {/* Header */}
       <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#0C2544] via-[#10345C] to-[#0C2544] border-b border-cyan-400/35 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">

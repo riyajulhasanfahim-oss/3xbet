@@ -187,7 +187,7 @@ export const LiveBaccaratCardView: React.FC<LiveBaccaratCardViewProps> = ({
   );
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#071E19] text-white shadow-[0_0_40px_rgba(245,158,11,0.45)] border-2 border-amber-400/70 overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="w-full max-w-lg rounded-2xl bg-[#071E19] text-white shadow-[0_0_40px_rgba(245,158,11,0.45)] border-2 border-amber-400/70 overflow-hidden flex flex-col">
       {/* VIP Header */}
       <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#2D0C14] via-[#591524] to-[#2D0C14] border-b border-amber-400/50 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">

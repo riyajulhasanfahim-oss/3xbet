@@ -132,6 +132,38 @@ export default function App() {
   const demoBalance = session ? session.balance : 1500;
   const unreadInboxCount = (session?.inboxMessages || []).filter((m) => !m.read).length;
 
+  const openGamePage = (game: GameItem) => {
+    setSelectedGame(game);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    const nextHash = `#game/${game.id}`;
+    if (window.location.hash !== nextHash) {
+      window.history.pushState({ gameId: game.id }, '', nextHash);
+    }
+  };
+
+  const closeGamePage = () => {
+    setSelectedGame(null);
+    if (window.location.hash.startsWith('#game/')) {
+      window.history.replaceState(null, '', '#lobby');
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const h = window.location.hash;
+      if (h.startsWith('#game/')) {
+        const id = h.slice('#game/'.length);
+        const found = GAMES_CATALOG.find((g) => g.id === id) || null;
+        setSelectedGame(found);
+      } else {
+        setSelectedGame(null);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   useEffect(() => {
     setSelectedProvider('all');
   }, [activeCategory]);
@@ -170,6 +202,7 @@ export default function App() {
   };
 
   const openMemberView = (view: MemberPageView, subPanel?: ProfileSubPanel) => {
+    closeGamePage();
     if (view === 'home') {
       setActiveMemberView('home');
       return;
@@ -196,6 +229,7 @@ export default function App() {
   };
 
   const handleDrawerSelect = (id: DrawerNavId) => {
+    closeGamePage();
     setDrawerActiveNav(id);
     if (id === 'home') {
       setActiveMemberView('home');
@@ -215,6 +249,7 @@ export default function App() {
   };
 
   const handleBannerAction = (target: 'deposit' | 'cricket' | 'crash') => {
+    closeGamePage();
     if (target === 'deposit') {
       openMemberView('deposit');
     } else if (target === 'cricket') {
@@ -500,6 +535,7 @@ export default function App() {
               href="#top"
               onClick={(e) => {
                 e.preventDefault();
+                closeGamePage();
                 setActiveMemberView('home');
                 setActiveCategory('hot');
                 setDrawerActiveNav('home');
@@ -515,6 +551,7 @@ export default function App() {
             href="#top"
             onClick={(e) => {
               e.preventDefault();
+              closeGamePage();
               setActiveMemberView('home');
               setActiveCategory('hot');
               setDrawerActiveNav('home');
@@ -529,6 +566,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
+                closeGamePage();
                 setActiveMemberView('home');
                 setActiveCategory('cricket');
                 setDrawerActiveNav('cricket');
@@ -540,6 +578,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
+                closeGamePage();
                 setActiveMemberView('home');
                 setActiveCategory('casino');
                 setDrawerActiveNav('casino');
@@ -647,8 +686,20 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Area: Member Pages (gated) OR Public Lobby */}
-      {session && activeMemberView === 'profile' ? (
+      {/* Main Content Area: Dedicated Internal Game Page OR Member Pages OR Public Lobby */}
+      {selectedGame ? (
+        <GamePlayModal
+          game={selectedGame}
+          language={language}
+          balance={demoBalance}
+          onUpdateBalance={handleUpdateBalance}
+          onOpenDeposit={() => {
+            closeGamePage();
+            openMemberView('deposit');
+          }}
+          onClose={closeGamePage}
+        />
+      ) : session && activeMemberView === 'profile' ? (
         <MemberProfileView
           language={language}
           session={session}
@@ -695,6 +746,33 @@ export default function App() {
           language={language}
           session={session}
           transactions={transactions}
+          onBack={() => openMemberView('home')}
+          onClaimCommission={(amount, label) => {
+            setSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    balance: prev.balance + amount,
+                    bonusClaimed: prev.bonusClaimed + amount,
+                  }
+                : prev
+            );
+            setTransactions((prev) => [
+              {
+                id: `ref-${Date.now()}`,
+                type: 'bonus',
+                channel: 'Bonus',
+                amount,
+                bonus: 0,
+                trxId: label,
+                createdAt: new Date().toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              },
+              ...prev.slice(0, 19),
+            ]);
+          }}
         />
       ) : (
         <main id="top" className="flex-1">
@@ -858,7 +936,7 @@ export default function App() {
             <GameGrid
               games={filteredGames}
               language={language}
-              onSelectGame={(game) => setSelectedGame(game)}
+              onSelectGame={(game) => openGamePage(game)}
             />
           </section>
 
@@ -972,19 +1050,6 @@ export default function App() {
         language={language}
         activeNav={drawerActiveNav}
         onSelectNav={handleDrawerSelect}
-      />
-
-      {/* Interactive Game Preview / Demo Modal */}
-      <GamePlayModal
-        game={selectedGame}
-        language={language}
-        balance={demoBalance}
-        onUpdateBalance={handleUpdateBalance}
-        onOpenDeposit={() => {
-          setSelectedGame(null);
-          openMemberView('deposit');
-        }}
-        onClose={() => setSelectedGame(null)}
       />
 
       {/* Auth & Registration Gate Modal */}

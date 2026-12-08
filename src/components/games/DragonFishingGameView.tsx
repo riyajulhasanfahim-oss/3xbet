@@ -427,7 +427,7 @@ export const DragonFishingGameView: React.FC<DragonFishingGameViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#03192C] text-white shadow-[0_0_40px_rgba(14,165,233,0.45)] border-2 border-cyan-400/60 overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="w-full max-w-lg rounded-2xl bg-[#03192C] text-white shadow-[0_0_40px_rgba(14,165,233,0.45)] border-2 border-cyan-400/60 overflow-hidden flex flex-col">
       {/* Glowing Header */}
       <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#042F4B] via-[#07507A] to-[#042F4B] border-b border-cyan-400/35 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">

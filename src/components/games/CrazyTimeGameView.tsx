@@ -215,7 +215,7 @@ export const CrazyTimeGameView: React.FC<CrazyTimeGameViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#9F822A] text-white shadow-[0_0_40px_rgba(245,158,11,0.45)] border-2 border-amber-300/80 overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="w-full max-w-lg rounded-2xl bg-[#9F822A] text-white shadow-[0_0_40px_rgba(245,158,11,0.45)] border-2 border-amber-300/80 overflow-hidden flex flex-col">
       {/* Top Studio Wheel Stage with spotlights & marquee bulbs */}
       <div className="relative bg-gradient-to-b from-[#4B1228] via-[#6F1936] to-[#8C6D1E] pt-3 pb-4 px-3 flex flex-col items-center shrink-0 overflow-hidden">
         {/* Stage Spotlight Beams */}

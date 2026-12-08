@@ -643,7 +643,7 @@ export const AviatorGameView: React.FC<AviatorGameViewProps> = ({
   const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#090D16] text-white shadow-[0_0_40px_rgba(239,68,68,0.35)] border border-rose-500/35 overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="w-full max-w-lg rounded-2xl bg-[#090D16] text-white shadow-[0_0_40px_rgba(239,68,68,0.35)] border border-rose-500/35 overflow-hidden flex flex-col">
       {/* Top Aviator Header */}
       <div className="px-3.5 py-2.5 bg-[#121621] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <span className="font-display font-extrabold italic text-xl text-[#EF4444] tracking-tight drop-shadow-[0_0_10px_rgba(239,68,68,0.65)]">

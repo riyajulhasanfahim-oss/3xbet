@@ -128,7 +128,7 @@ export const FunkyTimeGameView: React.FC<FunkyTimeGameViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#540B0B] text-white shadow-[0_0_40px_rgba(244,114,182,0.45)] border-2 border-amber-400/75 overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="w-full max-w-lg rounded-2xl bg-[#540B0B] text-white shadow-[0_0_40px_rgba(244,114,182,0.45)] border-2 border-amber-400/75 overflow-hidden flex flex-col">
       {/* Top Disco Stage with mirror-ball light beams & marquee bulbs */}
       <div className="relative bg-gradient-to-b from-[#2A0509] via-[#5B0F12] to-[#540B0B] pt-3 pb-3 px-3 flex flex-col items-center shrink-0 overflow-hidden">
         <div

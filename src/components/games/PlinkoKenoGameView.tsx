@@ -137,7 +137,7 @@ export const PlinkoKenoGameView: React.FC<PlinkoKenoGameViewProps> = ({
   };
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-[#13092B] text-white shadow-[0_0_45px_rgba(236,72,153,0.45)] border-2 border-pink-400/60 overflow-hidden flex flex-col max-h-[94vh]">
+    <div className="w-full max-w-lg rounded-2xl bg-[#13092B] text-white shadow-[0_0_45px_rgba(236,72,153,0.45)] border-2 border-pink-400/60 overflow-hidden flex flex-col">
       {/* Header */}
       <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#3B0764] via-[#701A75] to-[#3B0764] border-b border-pink-400/35 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
