@@ -1,32 +1,22 @@
 import React from 'react';
 
+export const NAGAD_LOGO_SRC = '/assets/aistudio/IMG-20261209-WA0004_80f0f9f4.jpg';
+export const BKASH_LOGO_SRC = '/assets/aistudio/IMG-20261209-WA0003_d99965f1.jpg';
+
 export const NagadLogoSvg: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
-  <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
-    <circle cx="24" cy="24" r="20" fill="#FFF7ED" opacity="0.15" />
-    <path
-      d="M24 8 C32.5 8 39 14.5 39 23 C39 31.5 32.5 38 24 38 C16.5 38 11 32.5 11 25 C11 19 15.5 14 21.5 14 C26.5 14 30 17.5 30 22 C30 25.5 27.5 28 24 28 C21.5 28 19.5 26 19.5 23.5 C19.5 21.5 21 20 23 20"
-      stroke="#F97316"
-      strokeWidth="4.2"
-      strokeLinecap="round"
-    />
-    <path
-      d="M28 9 C31 11 33 13 34.5 15"
-      stroke="#EF4444"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-    />
-  </svg>
+  <img
+    src={NAGAD_LOGO_SRC}
+    alt="Nagad"
+    className={`${className} rounded-lg bg-black object-contain p-0.5 shrink-0 shadow-xs`}
+  />
 );
 
 export const BkashLogoSvg: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
-  <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden="true">
-    {/* Stylized origami bird emblem */}
-    <polygon points="10,12 24,20 18,32" fill="#E2136E" />
-    <polygon points="24,20 38,14 28,28" fill="#D1105E" />
-    <polygon points="18,32 28,28 24,40" fill="#F43F8E" />
-    <polygon points="24,20 16,10 28,12" fill="#BE185D" />
-    <polygon points="36,14 42,16 34,21" fill="#F43F8E" />
-  </svg>
+  <img
+    src={BKASH_LOGO_SRC}
+    alt="bKash"
+    className={`${className} rounded-lg bg-black object-contain p-0.5 shrink-0 shadow-xs`}
+  />
 );
 
 export const TakaChannelLogoSvg: React.FC<{ className?: string }> = ({

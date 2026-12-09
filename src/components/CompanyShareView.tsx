@@ -24,13 +24,13 @@ interface CompanyShareViewProps {
   language: Language;
   session: UserSession | null;
   shares: CompanySharePurchase[];
+  paymentNumbers?: { bKash: string; Nagad: string };
+  pricePerPercent?: number;
+  monthlyProfitPerPercent?: number;
+  autoApproveShares?: boolean;
   onPurchaseShare: (purchase: CompanySharePurchase) => void;
   onBack: () => void;
 }
-
-const PRICE_PER_PERCENT = 10000;
-const MONTHLY_PROFIT_PER_PERCENT = 5000;
-const STORAGE_SHAREHOLDER_KEY = 'joya9_shareholder_info';
 
 const SHARE_PRESETS = [
   { pct: 1, labelBn: '১% শেয়ার', labelEn: '1% Share' },
@@ -41,18 +41,22 @@ const SHARE_PRESETS = [
   { pct: 50, labelBn: '৫০% শেয়ার', labelEn: '50% Share' },
 ];
 
-const PAYMENT_NUMBERS: Record<'bKash' | 'Nagad', string> = {
-  bKash: '01799-448812',
-  Nagad: '01888-552209',
-};
+const STORAGE_SHAREHOLDER_KEY = 'joya9_shareholder_info';
 
 export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
   language,
   session,
   shares,
+  paymentNumbers = { bKash: '01799-448812', Nagad: '01888-552209' },
+  pricePerPercent = 10000,
+  monthlyProfitPerPercent = 5000,
+  autoApproveShares = true,
   onPurchaseShare,
   onBack,
 }) => {
+  const PRICE_PER_PERCENT = pricePerPercent;
+  const MONTHLY_PROFIT_PER_PERCENT = monthlyProfitPerPercent;
+  const PAYMENT_NUMBERS = paymentNumbers;
   const savedInfo = useMemo(() => {
     try {
       const raw = localStorage.getItem(STORAGE_SHAREHOLDER_KEY);
@@ -73,13 +77,17 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
   const [holderEmail, setHolderEmail] = useState<string>(savedInfo?.email || '');
   const [detailsError, setDetailsError] = useState<string>('');
 
-  const ownedPercent = useMemo(
-    () => shares.reduce((sum, item) => sum + item.percent, 0),
+  const activeShares = useMemo(
+    () => shares.filter((item) => item.status !== 'rejected'),
     [shares]
   );
+  const ownedPercent = useMemo(
+    () => activeShares.reduce((sum, item) => sum + item.percent, 0),
+    [activeShares]
+  );
   const ownedTotalAmount = useMemo(
-    () => shares.reduce((sum, item) => sum + item.amount, 0),
-    [shares]
+    () => activeShares.reduce((sum, item) => sum + item.amount, 0),
+    [activeShares]
   );
   const ownedMonthlyProfit = ownedPercent * MONTHLY_PROFIT_PER_PERCENT;
   const remainingPercent = Math.max(0, 100 - ownedPercent);
@@ -198,6 +206,7 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
       method,
       senderPhone: senderPhone.trim(),
       trxId: trxId.trim().toUpperCase(),
+      status: autoApproveShares ? 'approved' : 'pending',
       createdAt: new Date().toLocaleString([], {
         month: 'short',
         day: 'numeric',
@@ -211,10 +220,13 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
     setPercent(1);
     setFeedback({
       type: 'ok',
-      text:
-        language === 'bn'
+      text: autoApproveShares
+        ? language === 'bn'
           ? `অভিনন্দন! ${method} পেমেন্টের মাধ্যমে Joya9 কোম্পানির ${safePercent}% শেয়ার (৳${totalPayable.toLocaleString()}) আপনার নামে নিবন্ধিত হয়েছে!`
-          : `Congratulations! ${safePercent}% Joya9 equity share (৳${totalPayable.toLocaleString()}) registered via ${method}!`,
+          : `Congratulations! ${safePercent}% Joya9 equity share (৳${totalPayable.toLocaleString()}) registered via ${method}!`
+        : language === 'bn'
+        ? `আপনার ${safePercent}% শেয়ার আবেদন (৳${totalPayable.toLocaleString()}) এডমিন যাচাইয়ের জন্য পাঠানো হয়েছে!`
+        : `Your ${safePercent}% share request (৳${totalPayable.toLocaleString()}) was submitted for admin approval!`,
     });
   };
 
@@ -239,8 +251,8 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
               </h1>
               <p className="text-[11px] text-amber-300 leading-tight truncate">
                 {language === 'bn'
-                  ? 'প্রতি ১% শেয়ার = ৳১০,০০০ • মাসিক প্রফিট ৳৫,০০০ / ১%'
-                  : '1% Equity = ৳10,000 • Monthly Profit ৳5,000 / 1%'}
+                  ? `প্রতি ১% শেয়ার = ৳${PRICE_PER_PERCENT.toLocaleString()} • মাসিক প্রফিট ৳${MONTHLY_PROFIT_PER_PERCENT.toLocaleString()} / ১%`
+                  : `1% Equity = ৳${PRICE_PER_PERCENT.toLocaleString()} • Monthly Profit ৳${MONTHLY_PROFIT_PER_PERCENT.toLocaleString()} / 1%`}
               </p>
             </div>
           </div>
@@ -642,14 +654,21 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
 
               {/* Official Merchant Number Box */}
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div>
-                  <div className="text-amber-900 font-medium">
-                    {language === 'bn'
-                      ? `নিচের অফিসিয়াল ${method === 'bKash' ? 'বিকাশ' : 'নগদ'} নম্বরে ৳${totalPayable.toLocaleString()} পাঠান:`
-                      : `Send ৳${totalPayable.toLocaleString()} to official ${method} number:`}
-                  </div>
-                  <div className="font-display font-extrabold text-base text-[#18237D] tabular-nums mt-0.5">
-                    {PAYMENT_NUMBERS[method]}
+                <div className="flex items-center gap-2.5">
+                  {method === 'bKash' ? (
+                    <BkashLogoSvg className="w-8 h-8" />
+                  ) : (
+                    <NagadLogoSvg className="w-8 h-8" />
+                  )}
+                  <div>
+                    <div className="text-amber-900 font-medium">
+                      {language === 'bn'
+                        ? `নিচের অফিসিয়াল ${method === 'bKash' ? 'বিকাশ' : 'নগদ'} নম্বরে ৳${totalPayable.toLocaleString()} পাঠান:`
+                        : `Send ৳${totalPayable.toLocaleString()} to official ${method} number:`}
+                    </div>
+                    <div className="font-display font-extrabold text-base text-[#18237D] tabular-nums mt-0.5">
+                      {PAYMENT_NUMBERS[method]}
+                    </div>
                   </div>
                 </div>
                 <button
@@ -745,10 +764,22 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
                       <span className="px-2 py-0.5 rounded bg-[#18237D] text-amber-300 font-mono font-bold text-[10px]">
                         {item.certificateNo}
                       </span>
-                      <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>{language === 'bn' ? 'যাচাইকৃত' : 'Verified'}</span>
-                      </span>
+                      {item.status === 'pending' ? (
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-amber-700">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          <span>{language === 'bn' ? 'অপেক্ষমান' : 'Pending'}</span>
+                        </span>
+                      ) : item.status === 'rejected' ? (
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-rose-600">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          <span>{language === 'bn' ? 'বাতিল' : 'Rejected'}</span>
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>{language === 'bn' ? 'যাচাইকৃত' : 'Verified'}</span>
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-baseline justify-between">
                       <div className="min-w-0">

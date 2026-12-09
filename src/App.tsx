@@ -11,6 +11,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { AdminPanelView } from './components/AdminPanelView';
 import { AuthModalTab, AuthWalletModal } from './components/AuthWalletModal';
 import { CompanyShareView } from './components/CompanyShareView';
 import { GameGrid } from './components/GameGrid';
@@ -31,6 +32,7 @@ import { MemberPromosView } from './components/MemberPromosView';
 import { MemberReferralView } from './components/MemberReferralView';
 import { InfoModalType, PromoReferralModal } from './components/PromoReferralModal';
 import { SidebarDrawer } from './components/SidebarDrawer';
+import { DEFAULT_ADMIN_CONFIG } from './data/adminDefaults';
 import { CATEGORY_TABS, GAMES_CATALOG, UI_COPY } from './data/jaya9Data';
 import {
   BankAccountInfo,
@@ -39,7 +41,9 @@ import {
   DrawerNavId,
   GameItem,
   Language,
+  MemberAccountRecord,
   MemberPageView,
+  PlatformControlConfig,
   UserSession,
   WalletTransaction,
 } from './types/jaya9';
@@ -48,6 +52,8 @@ const STORAGE_LANG_KEY = 'jaya9_lang';
 const STORAGE_USER_KEY = 'jaya9_demo_user';
 const STORAGE_TX_KEY = 'jaya9_wallet_txs';
 const STORAGE_SHARES_KEY = 'jaya9_company_shares';
+const STORAGE_ADMIN_CFG_KEY = 'joya9_admin_config';
+const STORAGE_MEMBERS_KEY = 'joya9_members_registry';
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => {
@@ -97,6 +103,13 @@ export default function App() {
   // Modals & Internal Pages
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [sharePageOpen, setSharePageOpen] = useState(false);
+  const [adminPageOpen, setAdminPageOpen] = useState(() => {
+    try {
+      return window.location.hash === '#admin';
+    } catch {
+      return false;
+    }
+  });
   const [companyShares, setCompanyShares] = useState<CompanySharePurchase[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_SHARES_KEY);
@@ -104,6 +117,23 @@ export default function App() {
     } catch {
       return [];
     }
+  });
+  const [adminConfig, setAdminConfig] = useState<PlatformControlConfig>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_ADMIN_CFG_KEY);
+      return saved ? { ...DEFAULT_ADMIN_CONFIG, ...JSON.parse(saved) } : DEFAULT_ADMIN_CONFIG;
+    } catch {
+      return DEFAULT_ADMIN_CONFIG;
+    }
+  });
+  const [membersRegistry, setMembersRegistry] = useState<MemberAccountRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_MEMBERS_KEY);
+      if (saved) return JSON.parse(saved) as MemberAccountRecord[];
+    } catch {
+      // ignore
+    }
+    return [];
   });
   const [authModal, setAuthModal] = useState<{ open: boolean; tab: AuthModalTab }>({
     open: false,
@@ -132,6 +162,30 @@ export default function App() {
     }
   }, [session]);
 
+  // Keep current session synced into membersRegistry
+  useEffect(() => {
+    if (!session) return;
+    setMembersRegistry((prev) => {
+      const idx = prev.findIndex(
+        (m) => m.username.toLowerCase() === session.username.toLowerCase()
+      );
+      if (idx >= 0) {
+        const updated = [...prev];
+        updated[idx] = { ...updated[idx], ...session };
+        return updated;
+      }
+      return [
+        {
+          ...session,
+          id: `mem-${Date.now()}`,
+          status: 'active',
+          joinedAt: new Date().toLocaleDateString(),
+        },
+        ...prev,
+      ];
+    });
+  }, [session]);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_TX_KEY, JSON.stringify(transactions));
@@ -148,12 +202,47 @@ export default function App() {
     }
   }, [companyShares]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_ADMIN_CFG_KEY, JSON.stringify(adminConfig));
+    } catch {
+      // ignore storage errors
+    }
+  }, [adminConfig]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_MEMBERS_KEY, JSON.stringify(membersRegistry));
+    } catch {
+      // ignore storage errors
+    }
+  }, [membersRegistry]);
+
   const copy = UI_COPY[language];
   const demoBalance = session ? session.balance : 1500;
   const unreadInboxCount = (session?.inboxMessages || []).filter((m) => !m.read).length;
 
+  const openAdminPage = () => {
+    setSelectedGame(null);
+    setSharePageOpen(false);
+    setAdminPageOpen(true);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (window.location.hash !== '#admin') {
+      window.history.pushState({ page: 'admin' }, '', '#admin');
+    }
+  };
+
+  const closeAdminPage = () => {
+    setAdminPageOpen(false);
+    if (window.location.hash === '#admin') {
+      window.history.replaceState(null, '', '#lobby');
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   const openSharePage = () => {
     setSelectedGame(null);
+    setAdminPageOpen(false);
     setSharePageOpen(true);
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (window.location.hash !== '#company-share') {
@@ -171,6 +260,7 @@ export default function App() {
 
   const openGamePage = (game: GameItem) => {
     setSharePageOpen(false);
+    setAdminPageOpen(false);
     setSelectedGame(game);
     window.scrollTo({ top: 0, behavior: 'auto' });
     const nextHash = `#game/${game.id}`;
@@ -182,31 +272,56 @@ export default function App() {
   const closeGamePage = () => {
     setSelectedGame(null);
     setSharePageOpen(false);
-    if (window.location.hash.startsWith('#game/') || window.location.hash === '#company-share') {
+    setAdminPageOpen(false);
+    if (
+      window.location.hash.startsWith('#game/') ||
+      window.location.hash === '#company-share' ||
+      window.location.hash === '#admin'
+    ) {
       window.history.replaceState(null, '', '#lobby');
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
+  const activeCatalog = useMemo(() => {
+    const merged = [...adminConfig.customGames, ...GAMES_CATALOG];
+    return merged
+      .filter((g) => !adminConfig.disabledGameIds.includes(g.id))
+      .map((g) => ({
+        ...g,
+        isHot:
+          adminConfig.hotOverrideIds[g.id] !== undefined
+            ? adminConfig.hotOverrideIds[g.id]
+            : g.isHot,
+      }));
+  }, [adminConfig.customGames, adminConfig.disabledGameIds, adminConfig.hotOverrideIds]);
+
   useEffect(() => {
     const onPopState = () => {
       const h = window.location.hash;
-      if (h.startsWith('#game/')) {
-        const id = h.slice('#game/'.length);
-        const found = GAMES_CATALOG.find((g) => g.id === id) || null;
+      if (h === '#admin') {
+        setSelectedGame(null);
         setSharePageOpen(false);
+        setAdminPageOpen(true);
+      } else if (h.startsWith('#game/')) {
+        const id = h.slice('#game/'.length);
+        const found = activeCatalog.find((g) => g.id === id) || null;
+        setSharePageOpen(false);
+        setAdminPageOpen(false);
         setSelectedGame(found);
       } else if (h === '#company-share') {
         setSelectedGame(null);
+        setAdminPageOpen(false);
         setSharePageOpen(true);
       } else {
         setSelectedGame(null);
         setSharePageOpen(false);
+        setAdminPageOpen(false);
       }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [activeCatalog]);
 
   useEffect(() => {
     setSelectedProvider('all');
@@ -214,17 +329,17 @@ export default function App() {
 
   const availableProviders = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const game of GAMES_CATALOG) {
+    for (const game of activeCatalog) {
       if (game.categories.includes(activeCategory)) {
         counts.set(game.provider, (counts.get(game.provider) || 0) + 1);
       }
     }
     return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
-  }, [activeCategory]);
+  }, [activeCategory, activeCatalog]);
 
   const filteredGames = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return GAMES_CATALOG.filter((game) => {
+    return activeCatalog.filter((game) => {
       const matchesCat = game.categories.includes(activeCategory);
       const matchesProvider =
         selectedProvider === 'all' || game.provider === selectedProvider;
@@ -234,7 +349,7 @@ export default function App() {
         game.provider.toLowerCase().includes(q);
       return matchesCat && matchesProvider && matchesQuery;
     });
-  }, [activeCategory, selectedProvider, searchQuery]);
+  }, [activeCategory, selectedProvider, searchQuery, activeCatalog]);
 
   const toggleLanguage = () => {
     setLanguage((prev) => (prev === 'bn' ? 'en' : 'bn'));
@@ -347,15 +462,18 @@ export default function App() {
     trxId: string,
     subChannel?: WalletTransaction['subChannel']
   ) => {
-    setSession((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        balance: prev.balance + amount + bonus,
-        bonusClaimed: prev.bonusClaimed + bonus,
-        turnoverRequired: (prev.turnoverRequired ?? 0) + amount + bonus,
-      };
-    });
+    const autoCredit = adminConfig.autoApproveDeposits;
+    if (autoCredit) {
+      setSession((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          balance: prev.balance + amount + bonus,
+          bonusClaimed: prev.bonusClaimed + bonus,
+          turnoverRequired: (prev.turnoverRequired ?? 0) + amount + bonus,
+        };
+      });
+    }
     setTransactions((prev) => [
       {
         id: `tx-${Date.now()}`,
@@ -365,9 +483,12 @@ export default function App() {
         amount,
         bonus,
         trxId,
+        status: autoCredit ? 'approved' : 'pending',
+        username: session?.username || 'Member',
+        phone: session?.phone,
         createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
-      ...prev.slice(0, 19),
+      ...prev.slice(0, 49),
     ]);
   };
 
@@ -391,27 +512,31 @@ export default function App() {
         amount,
         bonus: 0,
         trxId: accountNo,
+        status: 'pending',
+        username: session?.username || 'Member',
+        phone: session?.phone,
         createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
-      ...prev.slice(0, 19),
+      ...prev.slice(0, 49),
     ]);
   };
 
   const handleClaimVoucher = (rawCode: string): { ok: boolean; message: string } => {
     const code = rawCode.trim().toUpperCase();
-    const rewardAmount =
-      code === 'WELCOME500'
-        ? 500
-        : code === 'JOYA9100' || code === '3XBET100'
-        ? 100
-        : 0;
+    const matched = adminConfig.vouchers.find((v) => v.code.toUpperCase() === code && v.enabled);
+    const rewardAmount = matched ? matched.amount : 0;
     if (!rewardAmount) {
+      const sampleCodes = adminConfig.vouchers
+        .filter((v) => v.enabled)
+        .map((v) => v.code)
+        .slice(0, 2)
+        .join(' / ');
       return {
         ok: false,
         message:
           language === 'bn'
-            ? 'সঠিক ভাউচার কোড নয়। চেষ্টা করুন: JOYA9100 বা WELCOME500'
-            : 'Invalid voucher code. Try JOYA9100 or WELCOME500.',
+            ? `সঠিক ভাউচার কোড নয়। চেষ্টা করুন: ${sampleCodes || 'JOYA9100'}`
+            : `Invalid voucher code. Try ${sampleCodes || 'JOYA9100'}.`,
       };
     }
     if ((session?.vouchersClaimed || []).includes(code)) {
@@ -534,7 +659,174 @@ export default function App() {
     );
   };
 
+  const handleAdminTxDecision = (txId: string, decision: 'approved' | 'rejected') => {
+    const target = transactions.find((t) => t.id === txId);
+    if (!target || target.status === decision) return;
+
+    setTransactions((prev) =>
+      prev.map((t) => (t.id === txId ? { ...t, status: decision } : t))
+    );
+
+    const deltaForMember = (() => {
+      if (target.type === 'deposit') {
+        const creditAmt = target.amount + (target.bonus || 0);
+        if (decision === 'approved' && target.status === 'pending') return creditAmt;
+        if (decision === 'rejected' && target.status !== 'pending') return -creditAmt;
+      } else if (target.type === 'withdraw') {
+        if (decision === 'rejected' && target.status !== 'rejected') return target.amount;
+        if (decision === 'approved' && target.status === 'rejected') return -target.amount;
+      }
+      return 0;
+    })();
+
+    if (deltaForMember !== 0 && target.username) {
+      setMembersRegistry((prev) =>
+        prev.map((m) =>
+          m.username === target.username
+            ? { ...m, balance: Math.max(0, m.balance + deltaForMember) }
+            : m
+        )
+      );
+      setSession((prev) =>
+        prev && prev.username === target.username
+          ? { ...prev, balance: Math.max(0, prev.balance + deltaForMember) }
+          : prev
+      );
+    }
+  };
+
+  const handleAdminManualWalletAdjust = (
+    username: string,
+    mode: 'credit' | 'debit',
+    amount: number,
+    channel: WalletTransaction['channel'],
+    note: string
+  ) => {
+    const delta = mode === 'credit' ? amount : -amount;
+    setMembersRegistry((prev) =>
+      prev.map((m) =>
+        m.username === username ? { ...m, balance: Math.max(0, m.balance + delta) } : m
+      )
+    );
+    setSession((prev) =>
+      prev && prev.username === username
+        ? { ...prev, balance: Math.max(0, prev.balance + delta) }
+        : prev
+    );
+    setTransactions((prev) => [
+      {
+        id: `adm-${Date.now()}`,
+        type: mode === 'credit' ? 'deposit' : 'withdraw',
+        channel,
+        amount,
+        bonus: 0,
+        trxId: note,
+        status: 'approved',
+        username,
+        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+      ...prev.slice(0, 49),
+    ]);
+  };
+
+  const handleAdminSendMessage = (memberId: string, title: string, body: string) => {
+    const targetMember = membersRegistry.find((m) => m.id === memberId);
+    const newMsg = {
+      id: `adm-msg-${Date.now()}`,
+      titleBn: title,
+      titleEn: title,
+      bodyBn: body,
+      bodyEn: body,
+      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      read: false,
+    };
+    setMembersRegistry((prev) =>
+      prev.map((m) =>
+        m.id === memberId
+          ? { ...m, inboxMessages: [newMsg, ...(m.inboxMessages || [])] }
+          : m
+      )
+    );
+    if (targetMember) {
+      setSession((prev) =>
+        prev && prev.username === targetMember.username
+          ? { ...prev, inboxMessages: [newMsg, ...(prev.inboxMessages || [])] }
+          : prev
+      );
+    }
+  };
+
   const activeCategoryMeta = CATEGORY_TABS.find((c) => c.id === activeCategory);
+
+  if (adminPageOpen) {
+    return (
+      <AdminPanelView
+        language={language}
+        onToggleLanguage={toggleLanguage}
+        config={adminConfig}
+        onUpdateConfig={(updater) => setAdminConfig((prev) => updater(prev))}
+        onResetConfig={() => setAdminConfig(DEFAULT_ADMIN_CONFIG)}
+        transactions={transactions}
+        onTransactionDecision={handleAdminTxDecision}
+        onDeleteTransaction={(txId) =>
+          setTransactions((prev) => prev.filter((t) => t.id !== txId))
+        }
+        onManualWalletAdjust={handleAdminManualWalletAdjust}
+        shares={companyShares}
+        onShareDecision={(shareId, decision) =>
+          setCompanyShares((prev) =>
+            prev.map((s) => (s.id === shareId ? { ...s, status: decision } : s))
+          )
+        }
+        onPayShareDividend={(shareId) =>
+          setCompanyShares((prev) =>
+            prev.map((s) =>
+              s.id === shareId
+                ? {
+                    ...s,
+                    dividendPaid:
+                      (s.dividendPaid || 0) + s.percent * adminConfig.shareMonthlyProfitPerPercent,
+                  }
+                : s
+            )
+          )
+        }
+        onDeleteShare={(shareId) =>
+          setCompanyShares((prev) => prev.filter((s) => s.id !== shareId))
+        }
+        members={membersRegistry}
+        onToggleMemberStatus={(memberId) =>
+          setMembersRegistry((prev) =>
+            prev.map((m) =>
+              m.id === memberId
+                ? { ...m, status: m.status === 'active' ? 'suspended' : 'active' }
+                : m
+            )
+          )
+        }
+        onSendMemberMessage={handleAdminSendMessage}
+        onCreateMember={(username, phone, balance) => {
+          const created: MemberAccountRecord = {
+            id: `mem-${Date.now()}`,
+            username,
+            phone,
+            balance,
+            bonusClaimed: 0,
+            referralCode: `J9VIP${Math.floor(10000 + Math.random() * 89999)}`,
+            vouchersClaimed: [],
+            turnoverRequired: 0,
+            turnoverCompleted: 0,
+            betRecords: [],
+            inboxMessages: [],
+            status: 'active',
+            joinedAt: new Date().toLocaleDateString(),
+          };
+          setMembersRegistry((prev) => [created, ...prev]);
+        }}
+        onExitAdmin={closeAdminPage}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F5F7] text-[#1E2235]">
@@ -741,6 +1033,13 @@ export default function App() {
           language={language}
           session={session}
           shares={companyShares}
+          paymentNumbers={{
+            bKash: adminConfig.paymentNumbers.bKash,
+            Nagad: adminConfig.paymentNumbers.Nagad,
+          }}
+          pricePerPercent={adminConfig.sharePricePerPercent}
+          monthlyProfitPerPercent={adminConfig.shareMonthlyProfitPerPercent}
+          autoApproveShares={adminConfig.autoApproveShares}
           onPurchaseShare={(purchase) => setCompanyShares((prev) => [purchase, ...prev])}
           onBack={closeSharePage}
         />
@@ -784,6 +1083,14 @@ export default function App() {
           language={language}
           session={session}
           preselectedBonus={preselectedPromoBonus}
+          paymentNumbers={{
+            Nagad: adminConfig.paymentNumbers.Nagad,
+            bKash: adminConfig.paymentNumbers.bKash,
+          }}
+          minDeposit={adminConfig.minDeposit}
+          minWithdraw={adminConfig.minWithdraw}
+          nagadBonusPercent={adminConfig.nagadBonusPercent}
+          reloadBonusPercent={adminConfig.reloadBonusPercent}
           onModeChange={(nextMode) => setActiveMemberView(nextMode)}
           onOpenNotice={(t) => setNoticeModal(t)}
           onOpenChat={() => setChatOpenSignal((n) => n + 1)}
@@ -853,6 +1160,14 @@ export default function App() {
             </div>
           )}
 
+          {adminConfig.maintenanceMode && (
+            <div className="bg-rose-600 text-white px-3 py-2 text-xs font-semibold text-center">
+              {language === 'bn'
+                ? 'সিস্টেম রক্ষণাবেক্ষণ চলছে — সাময়িকভাবে কিছু সেবা ধীর হতে পারে।'
+                : 'Scheduled system maintenance is active — some services may be slower.'}
+            </div>
+          )}
+
           {/* Hero Promotional Carousel */}
           <HeroCarousel language={language} onAction={handleBannerAction} />
 
@@ -862,9 +1177,11 @@ export default function App() {
               <Megaphone className="w-4 h-4 text-white shrink-0" aria-hidden="true" />
               <div className="flex-1 overflow-hidden relative">
                 <div className="animate-jaya-marquee text-xs sm:text-sm font-medium whitespace-nowrap">
-                  <span className="pr-12">{copy.marqueeText}</span>
+                  <span className="pr-12">
+                    {language === 'bn' ? adminConfig.marqueeTextBn : adminConfig.marqueeTextEn}
+                  </span>
                   <span className="pr-12" aria-hidden="true">
-                    {copy.marqueeText}
+                    {language === 'bn' ? adminConfig.marqueeTextBn : adminConfig.marqueeTextEn}
                   </span>
                 </div>
               </div>
@@ -1002,6 +1319,7 @@ export default function App() {
             language={language}
             onOpenAbout={() => setInfoModal('about')}
             onOpenShare={openSharePage}
+            onOpenAdmin={openAdminPage}
           />
         </main>
       )}
@@ -1108,6 +1426,7 @@ export default function App() {
         language={language}
         activeNav={drawerActiveNav}
         onSelectNav={handleDrawerSelect}
+        onOpenAdmin={openAdminPage}
       />
 
       {/* Auth & Registration Gate Modal */}
@@ -1119,6 +1438,11 @@ export default function App() {
         balance={demoBalance}
         transactions={transactions}
         noticeMessage={authGateNotice}
+        paymentNumbers={adminConfig.paymentNumbers}
+        minDeposit={adminConfig.minDeposit}
+        minWithdraw={adminConfig.minWithdraw}
+        nagadBonusPercent={adminConfig.nagadBonusPercent}
+        reloadBonusPercent={adminConfig.reloadBonusPercent}
         onLoginSuccess={(user) => {
           setSession(user);
           setAuthGateNotice('');

@@ -121,6 +121,9 @@ export interface WalletTransaction {
   bonus: number;
   trxId: string;
   createdAt: string;
+  status?: 'pending' | 'approved' | 'rejected';
+  username?: string;
+  phone?: string;
 }
 
 export interface CompanySharePurchase {
@@ -134,4 +137,44 @@ export interface CompanySharePurchase {
   senderPhone: string;
   trxId: string;
   createdAt: string;
+  status?: 'pending' | 'approved' | 'rejected';
+  dividendPaid?: number;
 }
+
+export interface VoucherConfig {
+  code: string;
+  amount: number;
+  enabled: boolean;
+}
+
+export interface MemberAccountRecord extends UserSession {
+  id: string;
+  status: 'active' | 'suspended';
+  joinedAt: string;
+}
+
+export interface PlatformControlConfig {
+  adminPin: string;
+  paymentNumbers: {
+    bKash: string;
+    Nagad: string;
+    Rocket: string;
+    Upay: string;
+  };
+  minDeposit: number;
+  minWithdraw: number;
+  nagadBonusPercent: number;
+  reloadBonusPercent: number;
+  sharePricePerPercent: number;
+  shareMonthlyProfitPerPercent: number;
+  autoApproveDeposits: boolean;
+  autoApproveShares: boolean;
+  marqueeTextBn: string;
+  marqueeTextEn: string;
+  maintenanceMode: boolean;
+  disabledGameIds: string[];
+  hotOverrideIds: Record<string, boolean>;
+  customGames: GameItem[];
+  vouchers: VoucherConfig[];
+}
+

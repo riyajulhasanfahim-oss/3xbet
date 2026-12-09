@@ -30,6 +30,7 @@ import {
   UserSession,
   WalletTransaction,
 } from '../types/jaya9';
+import { BkashLogoSvg, NagadLogoSvg } from './MemberPaymentBadges';
 
 export type ProfileSubPanel =
   | null
@@ -679,13 +680,18 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                         key={m}
                         type="button"
                         onClick={() => setBankMethod(m)}
-                        className={`py-2 rounded-lg border font-bold text-xs ${
+                        className={`py-2 px-3 rounded-lg border font-bold text-xs flex items-center justify-center gap-2 ${
                           bankMethod === m
                             ? 'bg-[#182885] text-white border-[#182885]'
                             : 'border-slate-300 text-slate-700'
                         }`}
                       >
-                        {m}
+                        {m === 'Nagad' ? (
+                          <NagadLogoSvg className="w-6 h-6" />
+                        ) : (
+                          <BkashLogoSvg className="w-6 h-6" />
+                        )}
+                        <span>{m}</span>
                       </button>
                     ))}
                   </div>

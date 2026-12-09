@@ -23,6 +23,11 @@ interface MemberDepositViewProps {
   language: Language;
   session: UserSession;
   preselectedBonus?: string;
+  paymentNumbers?: { Nagad: string; bKash: string };
+  minDeposit?: number;
+  minWithdraw?: number;
+  nagadBonusPercent?: number;
+  reloadBonusPercent?: number;
   onModeChange: (mode: 'deposit' | 'withdraw') => void;
   onOpenNotice: (type: MemberNoticeType) => void;
   onOpenChat: () => void;
@@ -42,29 +47,30 @@ interface MemberDepositViewProps {
 
 const DEPOSIT_PRESETS = [100, 300, 500, 1000, 5000, 10000];
 
-const AGENT_NUMBERS: Record<'Nagad' | 'bKash', string> = {
-  Nagad: '01888-552209',
-  bKash: '01799-448812',
-};
-
 export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
   mode,
   language,
   session,
   preselectedBonus,
+  paymentNumbers = { Nagad: '01888-552209', bKash: '01799-448812' },
+  minDeposit = 100,
+  minWithdraw = 100,
+  nagadBonusPercent = 3,
+  reloadBonusPercent = 9,
   onModeChange,
   onOpenNotice,
   onOpenChat,
   onDepositSuccess,
   onWithdrawSuccess,
 }) => {
+  const AGENT_NUMBERS = paymentNumbers;
   const [method, setMethod] = useState<'Nagad' | 'bKash'>(
     session.bankAccount?.method ?? 'Nagad'
   );
   const [channel, setChannel] = useState<'PAYBANGLA (CASHOUT)' | 'BAJIPAY (CASHOUT)'>(
     'PAYBANGLA (CASHOUT)'
   );
-  const [amountInput, setAmountInput] = useState<string>('100');
+  const [amountInput, setAmountInput] = useState<string>(String(minDeposit));
   const [selectedBonus, setSelectedBonus] = useState<string>(preselectedBonus || 'none');
   const [trxId, setTrxId] = useState('');
   const [withdrawPhone, setWithdrawPhone] = useState<string>(
@@ -83,22 +89,24 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
   }, [preselectedBonus]);
 
   const numericAmount = Math.max(0, Number(amountInput) || 0);
+  const nagadRate = nagadBonusPercent / 100;
+  const dailyRate = (nagadBonusPercent + reloadBonusPercent) / 100;
 
   const bonusRate =
     selectedBonus === 'welcome350'
       ? 3.5
       : selectedBonus === 'daily12'
-      ? 0.12
+      ? dailyRate
       : selectedBonus === 'slot9'
-      ? 0.09
+      ? reloadBonusPercent / 100
       : method === 'Nagad' || channel === 'PAYBANGLA (CASHOUT)' || channel === 'BAJIPAY (CASHOUT)'
-      ? 0.03
+      ? nagadRate
       : 0;
 
   const bonusAmount =
     selectedBonus === 'none'
       ? method === 'Nagad'
-        ? Math.round(numericAmount * 0.03)
+        ? Math.round(numericAmount * nagadRate)
         : 0
       : Math.round(numericAmount * bonusRate);
 
@@ -119,13 +127,13 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
   const handleDepositSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    if (numericAmount < 100) {
+    if (numericAmount < minDeposit) {
       setFeedback({
         type: 'err',
         text:
           language === 'bn'
-            ? 'সর্বনিম্ন আমানত ১০০ টাকা।'
-            : 'Minimum deposit amount is ৳100.',
+            ? `সর্বনিম্ন আমানত ${minDeposit} টাকা।`
+            : `Minimum deposit amount is ৳${minDeposit}.`,
       });
       return;
     }
@@ -137,21 +145,21 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
       type: 'ok',
       text:
         language === 'bn'
-          ? `${method} (${channel}) মাধ্যমে ৳${numericAmount.toLocaleString()} + ৳${bonusAmount.toLocaleString()} বোনাস প্রধান ওয়ালেটে যুক্ত হয়েছে!`
-          : `৳${numericAmount.toLocaleString()} + ৳${bonusAmount.toLocaleString()} bonus credited via ${method}!`,
+          ? `${method} (${channel}) মাধ্যমে ৳${numericAmount.toLocaleString()} + ৳${bonusAmount.toLocaleString()} বোনাস জমা অনুরোধ সম্পন্ন হয়েছে!`
+          : `৳${numericAmount.toLocaleString()} + ৳${bonusAmount.toLocaleString()} deposit submitted via ${method}!`,
     });
   };
 
   const handleWithdrawSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    if (numericAmount < 100) {
+    if (numericAmount < minWithdraw) {
       setFeedback({
         type: 'err',
         text:
           language === 'bn'
-            ? 'সর্বনিম্ন উত্তোলন ১০০ টাকা।'
-            : 'Minimum withdrawal is ৳100.',
+            ? `সর্বনিম্ন উত্তোলন ${minWithdraw} টাকা।`
+            : `Minimum withdrawal is ৳${minWithdraw}.`,
       });
       return;
     }
@@ -384,13 +392,20 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
         {/* Agent Number Verification Strip for Deposit OR Receiver Input for Withdraw */}
         {mode === 'deposit' ? (
           <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div>
-              <span className="text-slate-500">
-                {method} ({channel.split(' ')[0]}){' '}
-                {language === 'bn' ? 'অফিসিয়াল নম্বর:' : 'Official Number:'}
-              </span>
-              <div className="font-display font-bold text-sm text-[#16227A] tabular-nums">
-                {AGENT_NUMBERS[method]}
+            <div className="flex items-center gap-2.5">
+              {method === 'Nagad' ? (
+                <NagadLogoSvg className="w-8 h-8" />
+              ) : (
+                <BkashLogoSvg className="w-8 h-8" />
+              )}
+              <div>
+                <span className="text-slate-500">
+                  {method} ({channel.split(' ')[0]}){' '}
+                  {language === 'bn' ? 'অফিসিয়াল নম্বর:' : 'Official Number:'}
+                </span>
+                <div className="font-display font-bold text-sm text-[#16227A] tabular-nums">
+                  {AGENT_NUMBERS[method]}
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -428,7 +443,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
               {language === 'bn' ? 'পরিমাণ' : 'Amount'}
             </h2>
             <span className="text-[11px] text-slate-500">
-              ৳ 100 - ৳ 25,000
+              ৳ {mode === 'deposit' ? minDeposit : minWithdraw} - ৳ 25,000
             </span>
           </div>
 
@@ -457,7 +472,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
             <span className="text-emerald-600 font-bold text-base">৳</span>
             <input
               type="number"
-              min={100}
+              min={mode === 'deposit' ? minDeposit : minWithdraw}
               max={50000}
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}

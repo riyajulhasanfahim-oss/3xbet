@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Language, UserSession, WalletTransaction } from '../types/jaya9';
 import { Jaya9Logo } from './JayaIcons';
+import { BkashLogoSvg, NagadLogoSvg } from './MemberPaymentBadges';
 
 export type AuthModalTab = 'login' | 'register' | 'deposit' | 'withdraw' | 'history';
 
@@ -22,6 +23,11 @@ interface AuthWalletModalProps {
   balance: number;
   transactions: WalletTransaction[];
   noticeMessage?: string;
+  paymentNumbers?: { bKash: string; Nagad: string; Rocket: string; Upay: string };
+  minDeposit?: number;
+  minWithdraw?: number;
+  nagadBonusPercent?: number;
+  reloadBonusPercent?: number;
   onLoginSuccess: (user: UserSession) => void;
   onDepositSuccess: (
     amount: number,
@@ -38,15 +44,6 @@ interface AuthWalletModalProps {
   onClose: () => void;
 }
 
-const AGENT_NUMBERS: Record<WalletTransaction['channel'], string> = {
-  bKash: '01799-448812',
-  Nagad: '01888-552209',
-  Rocket: '01977-331144',
-  Upay: '01666-774420',
-  Voucher: 'SYSTEM',
-  Bonus: 'SYSTEM',
-};
-
 export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   isOpen,
   initialTab,
@@ -55,18 +52,33 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   balance,
   transactions,
   noticeMessage,
+  paymentNumbers = {
+    bKash: '01799-448812',
+    Nagad: '01888-552209',
+    Rocket: '01977-331144',
+    Upay: '01666-774420',
+  },
+  minDeposit = 100,
+  minWithdraw = 100,
+  nagadBonusPercent = 3,
+  reloadBonusPercent = 9,
   onLoginSuccess,
   onDepositSuccess,
   onWithdrawSuccess,
   onLogout,
   onClose,
 }) => {
+  const AGENT_NUMBERS: Record<WalletTransaction['channel'], string> = {
+    ...paymentNumbers,
+    Voucher: 'SYSTEM',
+    Bonus: 'SYSTEM',
+  };
   const [tab, setTab] = useState<AuthModalTab>(initialTab);
   const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('017');
   const [password, setPassword] = useState('');
-  const [depositAmount, setDepositAmount] = useState(100);
-  const [withdrawAmount, setWithdrawAmount] = useState(100);
+  const [depositAmount, setDepositAmount] = useState(minDeposit);
+  const [withdrawAmount, setWithdrawAmount] = useState(minWithdraw);
   const [channel, setChannel] = useState<WalletTransaction['channel']>('Nagad');
   const [trxId, setTrxId] = useState('');
   const [withdrawAccount, setWithdrawAccount] = useState('017');
@@ -80,9 +92,9 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 
   if (!isOpen) return null;
 
-  const bonusTotal = Math.round(depositAmount * 0.12);
-  const bonus3 = Math.round(depositAmount * 0.03);
-  const bonus9 = bonusTotal - bonus3;
+  const bonus3 = Math.round(depositAmount * (nagadBonusPercent / 100));
+  const bonus9 = Math.round(depositAmount * (reloadBonusPercent / 100));
+  const bonusTotal = bonus3 + bonus9;
 
   const handleCopyAgent = () => {
     const num = AGENT_NUMBERS[channel];
@@ -133,9 +145,9 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 
   const handleDepositSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (depositAmount < 100) {
+    if (depositAmount < minDeposit) {
       setFeedback(
-        language === 'bn' ? 'সর্বনিম্ন আমানত ১০০ টাকা।' : 'Minimum deposit is ৳100.'
+        language === 'bn' ? `সর্বনিম্ন আমানত ${minDeposit} টাকা।` : `Minimum deposit is ৳${minDeposit}.`
       );
       return;
     }
@@ -144,16 +156,18 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
     setTrxId('');
     setFeedback(
       language === 'bn'
-        ? `${channel}-এ ৳${depositAmount} + ১২% বোনাস (৳${bonusTotal}) ব্যালেন্সে যোগ হয়েছে!`
-        : `Credited ৳${depositAmount} + 12% bonus (৳${bonusTotal}) via ${channel}!`
+        ? `${channel}-এ ৳${depositAmount} + বোনাস (৳${bonusTotal}) অনুরোধ সম্পন্ন হয়েছে!`
+        : `Submitted ৳${depositAmount} + bonus (৳${bonusTotal}) via ${channel}!`
     );
   };
 
   const handleWithdrawSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (withdrawAmount < 100) {
+    if (withdrawAmount < minWithdraw) {
       setFeedback(
-        language === 'bn' ? 'সর্বনিম্ন উত্তোলন ১০০ টাকা।' : 'Minimum withdrawal is ৳100.'
+        language === 'bn'
+          ? `সর্বনিম্ন উত্তোলন ${minWithdraw} টাকা।`
+          : `Minimum withdrawal is ৳${minWithdraw}.`
       );
       return;
     }
@@ -362,13 +376,15 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                       key={m}
                       type="button"
                       onClick={() => setChannel(m)}
-                      className={`py-2 rounded-lg border text-xs font-bold transition-colors ${
+                      className={`py-2 px-1 rounded-lg border text-xs font-bold transition-colors flex flex-col items-center justify-center gap-1 ${
                         channel === m
                           ? 'bg-[#ED6E0A]/10 border-[#ED6E0A] text-[#ED6E0A]'
                           : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      {m}
+                      {m === 'bKash' && <BkashLogoSvg className="w-6 h-6" />}
+                      {m === 'Nagad' && <NagadLogoSvg className="w-6 h-6" />}
+                      <span>{m}</span>
                     </button>
                   ))}
                 </div>
@@ -376,12 +392,16 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 
               {/* Agent Wallet Box */}
               <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                <div>
-                  <div className="text-slate-500">
-                    {channel} {language === 'bn' ? 'এজেন্ট নম্বর:' : 'Agent Number:'}
-                  </div>
-                  <div className="font-display font-bold text-sm text-[#2D328C] tabular-nums">
-                    {AGENT_NUMBERS[channel]}
+                <div className="flex items-center gap-2.5">
+                  {channel === 'bKash' && <BkashLogoSvg className="w-8 h-8" />}
+                  {channel === 'Nagad' && <NagadLogoSvg className="w-8 h-8" />}
+                  <div>
+                    <div className="text-slate-500">
+                      {channel} {language === 'bn' ? 'এজেন্ট নম্বর:' : 'Agent Number:'}
+                    </div>
+                    <div className="font-display font-bold text-sm text-[#2D328C] tabular-nums">
+                      {AGENT_NUMBERS[channel]}
+                    </div>
                   </div>
                 </div>
                 <button
@@ -416,7 +436,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                 </div>
                 <input
                   type="number"
-                  min={100}
+                  min={minDeposit}
                   max={50000}
                   value={depositAmount}
                   onChange={(e) => setDepositAmount(Number(e.target.value) || 0)}
@@ -437,10 +457,14 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                 />
               </div>
 
-              {/* 3% + 9% = 12% Bonus Preview */}
+              {/* Bonus Preview */}
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs space-y-1">
                 <div className="flex justify-between text-slate-700">
-                  <span>{language === 'bn' ? '৩% তাৎক্ষণিক + ৯% রিলোড:' : '3% Instant + 9% Reload:'}</span>
+                  <span>
+                    {language === 'bn'
+                      ? `${nagadBonusPercent}% তাৎক্ষণিক + ${reloadBonusPercent}% রিলোড:`
+                      : `${nagadBonusPercent}% Instant + ${reloadBonusPercent}% Reload:`}
+                  </span>
                   <span className="font-bold text-[#ED6E0A] tabular-nums">
                     ৳{bonus3} + ৳{bonus9} = ৳{bonusTotal}
                   </span>
@@ -470,13 +494,15 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                       key={m}
                       type="button"
                       onClick={() => setChannel(m)}
-                      className={`py-2 rounded-lg border text-xs font-bold ${
+                      className={`py-2 px-1 rounded-lg border text-xs font-bold flex flex-col items-center justify-center gap-1 ${
                         channel === m
                           ? 'bg-[#2D328C]/10 border-[#2D328C] text-[#2D328C]'
                           : 'border-slate-200 text-slate-700'
                       }`}
                     >
-                      {m}
+                      {m === 'bKash' && <BkashLogoSvg className="w-6 h-6" />}
+                      {m === 'Nagad' && <NagadLogoSvg className="w-6 h-6" />}
+                      <span>{m}</span>
                     </button>
                   ))}
                 </div>
@@ -502,8 +528,8 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                 </label>
                 <input
                   type="number"
-                  min={100}
-                  max={Math.max(100, balance)}
+                  min={minWithdraw}
+                  max={Math.max(minWithdraw, balance)}
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(Number(e.target.value) || 0)}
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-display font-bold tabular-nums focus:outline-none focus:border-[#2D328C]"
