@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Briefcase, ShieldCheck, X } from 'lucide-react';
+import { Briefcase, X } from 'lucide-react';
 import { DRAWER_ITEMS } from '../data/jaya9Data';
 import { DrawerNavId, Language } from '../types/jaya9';
 import { CategoryIcon, Jaya9Logo } from './JayaIcons';
@@ -11,7 +11,6 @@ interface SidebarDrawerProps {
   activeNav: DrawerNavId;
   onSelectNav: (id: DrawerNavId) => void;
   onOpenAgent?: () => void;
-  onOpenAdmin?: () => void;
 }
 
 export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
@@ -21,7 +20,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   activeNav,
   onSelectNav,
   onOpenAgent,
-  onOpenAdmin,
 }) => {
   useEffect(() => {
     if (!isOpen) return;
@@ -105,21 +103,6 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
               <Briefcase className="w-6 h-6 shrink-0 text-emerald-700" />
               <span className="text-[16px] font-semibold text-emerald-800 whitespace-nowrap truncate">
                 {language === 'bn' ? 'এজেন্ট ড্যাশবোর্ড' : 'Agent Dashboard'}
-              </span>
-            </button>
-          )}
-          {onOpenAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenAdmin();
-              }}
-              className="w-full min-h-[52px] px-6 py-3 flex items-center gap-5 text-left border-t border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors duration-150"
-            >
-              <ShieldCheck className="w-6 h-6 shrink-0 text-[#18237D]" />
-              <span className="text-[16px] font-semibold text-[#18237D] whitespace-nowrap truncate">
-                {language === 'bn' ? 'এডমিন প্যানেল' : 'Admin Panel'}
               </span>
             </button>
           )}

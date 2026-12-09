@@ -158,6 +158,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   // Local drafts for payment & settings forms
   const [pinDraft, setPinDraft] = useState(config.adminPin);
   const [paymentDraft, setPaymentDraft] = useState(config.paymentNumbers);
+  const [nagadEnabledDraft, setNagadEnabledDraft] = useState(config.nagadEnabled);
   const [minDepDraft, setMinDepDraft] = useState(String(config.minDeposit));
   const [minWdrDraft, setMinWdrDraft] = useState(String(config.minWithdraw));
   const [nagadRateDraft, setNagadRateDraft] = useState(String(config.nagadBonusPercent));
@@ -961,11 +962,19 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2 font-semibold text-slate-700">
-                        <NagadLogoSvg className="w-6 h-6" />
+                        <NagadLogoSvg className={`w-6 h-6 ${!config.nagadEnabled ? 'grayscale opacity-60' : ''}`} />
                         <span>Nagad</span>
                       </span>
-                      <span className="font-mono font-bold tabular-nums text-[#0F172A]">
-                        {config.paymentNumbers.Nagad}
+                      <span
+                        className={`font-mono font-bold tabular-nums ${
+                          config.nagadEnabled ? 'text-[#0F172A]' : 'text-rose-600 text-xs'
+                        }`}
+                      >
+                        {config.nagadEnabled && config.paymentNumbers.Nagad
+                          ? config.paymentNumbers.Nagad
+                          : language === 'bn'
+                          ? 'আপাতত বন্ধ'
+                          : 'Closed'}
                       </span>
                     </div>
                     <div className="pt-2 border-t border-slate-100 space-y-1.5 text-slate-600">
@@ -1779,6 +1788,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 onUpdateConfig((prev) => ({
                   ...prev,
                   paymentNumbers: { ...paymentDraft },
+                  nagadEnabled: nagadEnabledDraft,
                   minDeposit: Math.max(10, Number(minDepDraft) || 100),
                   minWithdraw: Math.max(10, Number(minWdrDraft) || 100),
                   nagadBonusPercent: Math.max(0, Number(nagadRateDraft) || 0),
@@ -1817,25 +1827,41 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 </div>
 
                 <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <NagadLogoSvg className="w-10 h-10" />
-                    <div>
-                      <h3 className="font-bold text-sm text-[#0F172A]">Nagad Official Number</h3>
-                      <p className="text-xs text-slate-500">
-                        {language === 'bn'
-                          ? 'নগদ ডিপোজিট ও শেয়ার পেমেন্টে ব্যবহৃত হবে'
-                          : 'Shown on Nagad Deposit & Share checkout'}
-                      </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <NagadLogoSvg className={`w-10 h-10 ${!nagadEnabledDraft ? 'grayscale opacity-60' : ''}`} />
+                      <div>
+                        <h3 className="font-bold text-sm text-[#0F172A]">Nagad Official Number</h3>
+                        <p className="text-xs text-slate-500">
+                          {nagadEnabledDraft
+                            ? language === 'bn'
+                              ? 'নগদ ডিপোজিট ও শেয়ার পেমেন্টে ব্যবহৃত হবে'
+                              : 'Shown on Nagad Deposit & Share checkout'
+                            : language === 'bn'
+                            ? 'নগদ গেটওয়ে আপাতত বন্ধ রয়েছে'
+                            : 'Nagad gateway is currently disabled'}
+                        </p>
+                      </div>
                     </div>
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={nagadEnabledDraft}
+                        onChange={(e) => setNagadEnabledDraft(e.target.checked)}
+                        className="w-4 h-4 accent-[#ED6E0A]"
+                      />
+                      <span>{nagadEnabledDraft ? (language === 'bn' ? 'চালু' : 'Active') : (language === 'bn' ? 'বন্ধ' : 'Closed')}</span>
+                    </label>
                   </div>
                   <input
                     type="text"
-                    required
+                    disabled={!nagadEnabledDraft}
                     value={paymentDraft.Nagad}
+                    placeholder={language === 'bn' ? 'নগদ আপাতত বন্ধ' : 'Nagad temporarily disabled'}
                     onChange={(e) =>
                       setPaymentDraft((prev) => ({ ...prev, Nagad: e.target.value }))
                     }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono font-bold text-sm tabular-nums focus:outline-none focus:border-[#18237D]"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono font-bold text-sm tabular-nums focus:outline-none focus:border-[#18237D] disabled:bg-slate-100 disabled:text-slate-400"
                   />
                 </div>
 

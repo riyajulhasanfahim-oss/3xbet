@@ -24,6 +24,7 @@ interface MemberDepositViewProps {
   session: UserSession;
   preselectedBonus?: string;
   paymentNumbers?: { Nagad: string; bKash: string };
+  nagadEnabled?: boolean;
   minDeposit?: number;
   minWithdraw?: number;
   nagadBonusPercent?: number;
@@ -52,7 +53,8 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
   language,
   session,
   preselectedBonus,
-  paymentNumbers = { Nagad: '01888-552209', bKash: '01884267928' },
+  paymentNumbers = { Nagad: '', bKash: '01884267928' },
+  nagadEnabled = false,
   minDeposit = 100,
   minWithdraw = 100,
   nagadBonusPercent = 3,
@@ -65,7 +67,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
 }) => {
   const AGENT_NUMBERS = paymentNumbers;
   const [method, setMethod] = useState<'Nagad' | 'bKash'>(
-    session.bankAccount?.method ?? 'Nagad'
+    nagadEnabled && session.bankAccount?.method === 'Nagad' ? 'Nagad' : 'bKash'
   );
   const [channel, setChannel] = useState<'PAYBANGLA (CASHOUT)' | 'BAJIPAY (CASHOUT)'>(
     'PAYBANGLA (CASHOUT)'
@@ -87,6 +89,12 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
       setSelectedBonus(preselectedBonus);
     }
   }, [preselectedBonus]);
+
+  useEffect(() => {
+    if (!nagadEnabled && method === 'Nagad') {
+      setMethod('bKash');
+    }
+  }, [nagadEnabled, method]);
 
   const numericAmount = Math.max(0, Number(amountInput) || 0);
   const nagadRate = nagadBonusPercent / 100;
@@ -297,21 +305,36 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
             {/* NAGAD Card */}
             <button
               type="button"
-              onClick={() => setMethod('Nagad')}
+              disabled={!nagadEnabled}
+              onClick={() => {
+                if (nagadEnabled) setMethod('Nagad');
+              }}
               className={`relative rounded-md px-2 py-3 flex flex-col items-center justify-center gap-1 transition-all border ${
-                method === 'Nagad'
+                !nagadEnabled
+                  ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-65 cursor-not-allowed'
+                  : method === 'Nagad'
                   ? 'bg-[#16227A] text-white border-[#16227A] shadow-sm'
                   : 'bg-[#E5E7EB] text-[#1F2937] border-slate-300 hover:bg-slate-200'
               }`}
             >
-              <span className="absolute -top-1.5 -left-1 w-5 h-5 rounded bg-[#ED6E0A] text-white flex items-center justify-center shadow-xs">
-                <ThumbsUp className="w-3 h-3 fill-white" />
+              {nagadEnabled ? (
+                <>
+                  <span className="absolute -top-1.5 -left-1 w-5 h-5 rounded bg-[#ED6E0A] text-white flex items-center justify-center shadow-xs">
+                    <ThumbsUp className="w-3 h-3 fill-white" />
+                  </span>
+                  <span className="absolute -top-2 right-0.5 px-1.5 py-[1px] rounded bg-[#ED6E0A] text-white font-display font-bold text-[10px]">
+                    + 3.0 %
+                  </span>
+                </>
+              ) : (
+                <span className="absolute -top-2 right-0.5 px-1.5 py-[1px] rounded bg-slate-600 text-white font-bold text-[9px]">
+                  {language === 'bn' ? 'আপাতত বন্ধ' : 'Closed'}
+                </span>
+              )}
+              <NagadLogoSvg className={`w-8 h-8 ${!nagadEnabled ? 'grayscale' : ''}`} />
+              <span className={`text-[11px] font-bold leading-none ${!nagadEnabled ? 'text-slate-400' : 'text-[#F97316]'}`}>
+                নগদ
               </span>
-              <span className="absolute -top-2 right-0.5 px-1.5 py-[1px] rounded bg-[#ED6E0A] text-white font-display font-bold text-[10px]">
-                + 3.0 %
-              </span>
-              <NagadLogoSvg className="w-8 h-8" />
-              <span className="text-[11px] font-bold leading-none text-[#F97316]">নগদ</span>
               <span className="text-xs font-display font-bold tracking-wide">NAGAD</span>
             </button>
 

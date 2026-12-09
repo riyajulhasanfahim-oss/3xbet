@@ -53,6 +53,7 @@ interface MemberProfileViewProps {
   language: Language;
   session: UserSession;
   transactions: WalletTransaction[];
+  nagadEnabled?: boolean;
   initialSubPanel?: ProfileSubPanel;
   onClearInitialSubPanel?: () => void;
   onNavigate: (view: 'home' | 'deposit' | 'withdraw' | 'referral') => void;
@@ -70,6 +71,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   language,
   session,
   transactions,
+  nagadEnabled = false,
   initialSubPanel = null,
   onClearInitialSubPanel,
   onNavigate,
@@ -91,7 +93,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   const [voucherMsg, setVoucherMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [rewardMsg, setRewardMsg] = useState<string | null>(null);
   const [bankMethod, setBankMethod] = useState<'Nagad' | 'bKash'>(
-    session.bankAccount?.method ?? 'Nagad'
+    nagadEnabled && session.bankAccount?.method === 'Nagad' ? 'Nagad' : 'bKash'
   );
   const [bankNumber, setBankNumber] = useState(
     session.bankAccount?.number ?? session.phone ?? ''
@@ -675,25 +677,39 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                   className="space-y-3"
                 >
                   <div className="grid grid-cols-2 gap-2">
-                    {(['Nagad', 'bKash'] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setBankMethod(m)}
-                        className={`py-2 px-3 rounded-lg border font-bold text-xs flex items-center justify-center gap-2 ${
-                          bankMethod === m
-                            ? 'bg-[#182885] text-white border-[#182885]'
-                            : 'border-slate-300 text-slate-700'
-                        }`}
-                      >
-                        {m === 'Nagad' ? (
-                          <NagadLogoSvg className="w-6 h-6" />
-                        ) : (
-                          <BkashLogoSvg className="w-6 h-6" />
-                        )}
-                        <span>{m}</span>
-                      </button>
-                    ))}
+                    {(['Nagad', 'bKash'] as const).map((m) => {
+                      const isDisabled = m === 'Nagad' && !nagadEnabled;
+                      return (
+                        <button
+                          key={m}
+                          type="button"
+                          disabled={isDisabled}
+                          onClick={() => {
+                            if (!isDisabled) setBankMethod(m);
+                          }}
+                          className={`py-2 px-3 rounded-lg border font-bold text-xs flex items-center justify-center gap-2 ${
+                            isDisabled
+                              ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-65 cursor-not-allowed'
+                              : bankMethod === m
+                              ? 'bg-[#182885] text-white border-[#182885]'
+                              : 'border-slate-300 text-slate-700'
+                          }`}
+                        >
+                          {m === 'Nagad' ? (
+                            <NagadLogoSvg className={`w-6 h-6 ${isDisabled ? 'grayscale' : ''}`} />
+                          ) : (
+                            <BkashLogoSvg className="w-6 h-6" />
+                          )}
+                          <span>
+                            {isDisabled
+                              ? language === 'bn'
+                                ? 'Nagad (বন্ধ)'
+                                : 'Nagad (Closed)'
+                              : m}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">

@@ -39,6 +39,7 @@ interface AgentDashboardViewProps {
   agentFee: number;
   minWithdraw: number;
   paymentNumbers: { bKash: string; Nagad: string };
+  nagadEnabled?: boolean;
   onSubmitApplication: (data: {
     applicantName: string;
     phone: string;
@@ -71,6 +72,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
   agentFee,
   minWithdraw,
   paymentNumbers,
+  nagadEnabled = false,
   onSubmitApplication,
   onAgentAddPlayerDeposit,
   onAgentWithdrawCommission,
@@ -476,18 +478,29 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setMethod('Nagad')}
+                  disabled={!nagadEnabled}
+                  onClick={() => {
+                    if (nagadEnabled) setMethod('Nagad');
+                  }}
                   className={`rounded-xl p-3 border-2 flex items-center justify-center gap-3 transition-all ${
-                    method === 'Nagad'
+                    !nagadEnabled
+                      ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-65 cursor-not-allowed'
+                      : method === 'Nagad'
                       ? 'bg-[#ED6E0A]/10 border-[#ED6E0A] text-[#1E2235]'
                       : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <NagadLogoSvg className="w-9 h-9" />
+                  <NagadLogoSvg className={`w-9 h-9 ${!nagadEnabled ? 'grayscale' : ''}`} />
                   <div className="text-left">
                     <div className="font-display font-bold text-sm">Nagad</div>
-                    <div className="text-[11px] text-slate-500">
-                      {language === 'bn' ? 'নগদ পেমেন্ট' : 'Nagad Send Money'}
+                    <div className={`text-[11px] ${!nagadEnabled ? 'text-rose-600 font-semibold' : 'text-slate-500'}`}>
+                      {nagadEnabled
+                        ? language === 'bn'
+                          ? 'নগদ পেমেন্ট'
+                          : 'Nagad Send Money'
+                        : language === 'bn'
+                        ? 'আপাতত বন্ধ'
+                        : 'Closed'}
                     </div>
                   </div>
                 </button>
@@ -870,15 +883,26 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setWithdrawMethod('Nagad')}
+                  disabled={!nagadEnabled}
+                  onClick={() => {
+                    if (nagadEnabled) setWithdrawMethod('Nagad');
+                  }}
                   className={`py-2 px-3 rounded-lg border font-bold text-xs flex items-center justify-center gap-2 ${
-                    withdrawMethod === 'Nagad'
+                    !nagadEnabled
+                      ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-65 cursor-not-allowed'
+                      : withdrawMethod === 'Nagad'
                       ? 'bg-[#ED6E0A]/10 border-[#ED6E0A] text-[#1E2235]'
                       : 'border-slate-200 text-slate-700'
                   }`}
                 >
-                  <NagadLogoSvg className="w-6 h-6" />
-                  <span>Nagad</span>
+                  <NagadLogoSvg className={`w-6 h-6 ${!nagadEnabled ? 'grayscale' : ''}`} />
+                  <span>
+                    {nagadEnabled
+                      ? 'Nagad'
+                      : language === 'bn'
+                      ? 'Nagad (বন্ধ)'
+                      : 'Nagad (Closed)'}
+                  </span>
                 </button>
               </div>
 

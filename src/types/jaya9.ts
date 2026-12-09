@@ -180,6 +180,7 @@ export interface PlatformControlConfig {
     Rocket: string;
     Upay: string;
   };
+  nagadEnabled: boolean;
   minDeposit: number;
   minWithdraw: number;
   nagadBonusPercent: number;

@@ -5,18 +5,18 @@ import { BkashLogoSvg, NagadLogoSvg } from './MemberPaymentBadges';
 
 interface InfoFooterSectionProps {
   language: Language;
+  nagadEnabled?: boolean;
   onOpenAbout: () => void;
   onOpenShare: () => void;
   onOpenAgent: () => void;
-  onOpenAdmin: () => void;
 }
 
 export const InfoFooterSection: React.FC<InfoFooterSectionProps> = ({
   language,
+  nagadEnabled = false,
   onOpenAbout,
   onOpenShare,
   onOpenAgent,
-  onOpenAdmin,
 }) => {
   const info = INFO_SECTIONS[language];
   const copy = UI_COPY[language];
@@ -63,19 +63,14 @@ export const InfoFooterSection: React.FC<InfoFooterSectionProps> = ({
               {language === 'bn' ? 'এজেন্ট ড্যাশবোর্ড' : 'Agent Dashboard'}
             </button>
             <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="text-[#18237D] underline underline-offset-4 hover:text-[#ED6E0A] font-semibold py-1"
-            >
-              {language === 'bn' ? 'এডমিন প্যানেল' : 'Admin Panel'}
-            </button>
-            <span aria-hidden="true">·</span>
             <span>Joya9 Exchange</span>
             <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1.5" title="bKash & Nagad">
+            <span
+              className="inline-flex items-center gap-1.5"
+              title={nagadEnabled ? 'bKash & Nagad' : 'bKash'}
+            >
               <BkashLogoSvg className="w-5 h-5" />
-              <NagadLogoSvg className="w-5 h-5" />
+              {nagadEnabled && <NagadLogoSvg className="w-5 h-5" />}
             </span>
           </div>
           <p className="text-slate-500">{copy.copyright}</p>

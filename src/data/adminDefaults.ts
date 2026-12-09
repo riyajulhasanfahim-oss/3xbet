@@ -4,10 +4,11 @@ export const DEFAULT_ADMIN_CONFIG: PlatformControlConfig = {
   adminPin: 'admin99',
   paymentNumbers: {
     bKash: '01884267928',
-    Nagad: '01888-552209',
+    Nagad: '',
     Rocket: '01977-331144',
     Upay: '01666-774420',
   },
+  nagadEnabled: false,
   minDeposit: 100,
   minWithdraw: 100,
   nagadBonusPercent: 3,

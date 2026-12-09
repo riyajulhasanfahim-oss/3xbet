@@ -156,9 +156,15 @@ export default function App() {
           ...DEFAULT_ADMIN_CONFIG.paymentNumbers,
           ...(parsed.paymentNumbers || {}),
         },
+        nagadEnabled:
+          typeof parsed.nagadEnabled === 'boolean' ? parsed.nagadEnabled : false,
       };
       if (merged.paymentNumbers.bKash === '01799-448812') {
         merged.paymentNumbers.bKash = DEFAULT_ADMIN_CONFIG.paymentNumbers.bKash;
+      }
+      if (merged.paymentNumbers.Nagad === '01888-552209') {
+        merged.paymentNumbers.Nagad = '';
+        merged.nagadEnabled = false;
       }
       return merged;
     } catch {
@@ -1176,6 +1182,7 @@ export default function App() {
             bKash: adminConfig.paymentNumbers.bKash,
             Nagad: adminConfig.paymentNumbers.Nagad,
           }}
+          nagadEnabled={adminConfig.nagadEnabled}
           onSubmitApplication={(data) => {
             const nextId = `agt-${Date.now()}`;
             const nextApp: AgentApplication = {
@@ -1258,6 +1265,7 @@ export default function App() {
             bKash: adminConfig.paymentNumbers.bKash,
             Nagad: adminConfig.paymentNumbers.Nagad,
           }}
+          nagadEnabled={adminConfig.nagadEnabled}
           pricePerPercent={adminConfig.sharePricePerPercent}
           monthlyProfitPerPercent={adminConfig.shareMonthlyProfitPerPercent}
           autoApproveShares={adminConfig.autoApproveShares}
@@ -1281,6 +1289,7 @@ export default function App() {
           language={language}
           session={session}
           transactions={transactions}
+          nagadEnabled={adminConfig.nagadEnabled}
           initialSubPanel={profileSubPanel}
           onClearInitialSubPanel={() => setProfileSubPanel(null)}
           onNavigate={(v) => openMemberView(v)}
@@ -1308,6 +1317,7 @@ export default function App() {
             Nagad: adminConfig.paymentNumbers.Nagad,
             bKash: adminConfig.paymentNumbers.bKash,
           }}
+          nagadEnabled={adminConfig.nagadEnabled}
           minDeposit={adminConfig.minDeposit}
           minWithdraw={adminConfig.minWithdraw}
           nagadBonusPercent={adminConfig.nagadBonusPercent}
@@ -1538,10 +1548,10 @@ export default function App() {
           {/* Informational Content & Footer Section */}
           <InfoFooterSection
             language={language}
+            nagadEnabled={adminConfig.nagadEnabled}
             onOpenAbout={() => setInfoModal('about')}
             onOpenShare={openSharePage}
             onOpenAgent={openAgentPage}
-            onOpenAdmin={openAdminPage}
           />
         </main>
       )}
@@ -1649,7 +1659,6 @@ export default function App() {
         activeNav={drawerActiveNav}
         onSelectNav={handleDrawerSelect}
         onOpenAgent={openAgentPage}
-        onOpenAdmin={openAdminPage}
       />
 
       {/* Auth & Registration Gate Modal */}
@@ -1662,6 +1671,7 @@ export default function App() {
         transactions={transactions}
         noticeMessage={authGateNotice}
         paymentNumbers={adminConfig.paymentNumbers}
+        nagadEnabled={adminConfig.nagadEnabled}
         minDeposit={adminConfig.minDeposit}
         minWithdraw={adminConfig.minWithdraw}
         nagadBonusPercent={adminConfig.nagadBonusPercent}

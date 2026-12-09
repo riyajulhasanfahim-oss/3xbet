@@ -24,6 +24,7 @@ interface AuthWalletModalProps {
   transactions: WalletTransaction[];
   noticeMessage?: string;
   paymentNumbers?: { bKash: string; Nagad: string; Rocket: string; Upay: string };
+  nagadEnabled?: boolean;
   minDeposit?: number;
   minWithdraw?: number;
   nagadBonusPercent?: number;
@@ -54,10 +55,11 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   noticeMessage,
   paymentNumbers = {
     bKash: '01884267928',
-    Nagad: '01888-552209',
+    Nagad: '',
     Rocket: '01977-331144',
     Upay: '01666-774420',
   },
+  nagadEnabled = false,
   minDeposit = 100,
   minWithdraw = 100,
   nagadBonusPercent = 3,
@@ -79,7 +81,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   const [password, setPassword] = useState('');
   const [depositAmount, setDepositAmount] = useState(minDeposit);
   const [withdrawAmount, setWithdrawAmount] = useState(minWithdraw);
-  const [channel, setChannel] = useState<WalletTransaction['channel']>('Nagad');
+  const [channel, setChannel] = useState<WalletTransaction['channel']>('bKash');
   const [trxId, setTrxId] = useState('');
   const [withdrawAccount, setWithdrawAccount] = useState('017');
   const [copiedAgent, setCopiedAgent] = useState(false);
@@ -88,7 +90,10 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   React.useEffect(() => {
     setTab(initialTab);
     setFeedback('');
-  }, [initialTab, isOpen]);
+    if (!nagadEnabled && channel === 'Nagad') {
+      setChannel('bKash');
+    }
+  }, [initialTab, isOpen, nagadEnabled, channel]);
 
   if (!isOpen) return null;
 
@@ -371,22 +376,37 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                   {language === 'bn' ? 'পেমেন্ট মাধ্যম নির্বাচন করুন' : 'Payment Channel'}
                 </label>
                 <div className="grid grid-cols-4 gap-2">
-                  {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setChannel(m)}
-                      className={`py-2 px-1 rounded-lg border text-xs font-bold transition-colors flex flex-col items-center justify-center gap-1 ${
-                        channel === m
-                          ? 'bg-[#ED6E0A]/10 border-[#ED6E0A] text-[#ED6E0A]'
-                          : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      {m === 'bKash' && <BkashLogoSvg className="w-6 h-6" />}
-                      {m === 'Nagad' && <NagadLogoSvg className="w-6 h-6" />}
-                      <span>{m}</span>
-                    </button>
-                  ))}
+                  {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((m) => {
+                    const isDisabled = m === 'Nagad' && !nagadEnabled;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => {
+                          if (!isDisabled) setChannel(m);
+                        }}
+                        className={`relative py-2 px-1 rounded-lg border text-xs font-bold transition-colors flex flex-col items-center justify-center gap-1 ${
+                          isDisabled
+                            ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-60 cursor-not-allowed'
+                            : channel === m
+                            ? 'bg-[#ED6E0A]/10 border-[#ED6E0A] text-[#ED6E0A]'
+                            : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {m === 'bKash' && <BkashLogoSvg className="w-6 h-6" />}
+                        {m === 'Nagad' && (
+                          <NagadLogoSvg className={`w-6 h-6 ${isDisabled ? 'grayscale' : ''}`} />
+                        )}
+                        <span>{m}</span>
+                        {isDisabled && (
+                          <span className="text-[9px] font-semibold text-rose-600 leading-none">
+                            {language === 'bn' ? 'বন্ধ' : 'Closed'}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -489,22 +509,37 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                   {language === 'bn' ? 'উত্তোলন মাধ্যম' : 'Withdraw Method'}
                 </label>
                 <div className="grid grid-cols-4 gap-2">
-                  {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setChannel(m)}
-                      className={`py-2 px-1 rounded-lg border text-xs font-bold flex flex-col items-center justify-center gap-1 ${
-                        channel === m
-                          ? 'bg-[#2D328C]/10 border-[#2D328C] text-[#2D328C]'
-                          : 'border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      {m === 'bKash' && <BkashLogoSvg className="w-6 h-6" />}
-                      {m === 'Nagad' && <NagadLogoSvg className="w-6 h-6" />}
-                      <span>{m}</span>
-                    </button>
-                  ))}
+                  {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((m) => {
+                    const isDisabled = m === 'Nagad' && !nagadEnabled;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => {
+                          if (!isDisabled) setChannel(m);
+                        }}
+                        className={`py-2 px-1 rounded-lg border text-xs font-bold flex flex-col items-center justify-center gap-1 ${
+                          isDisabled
+                            ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-60 cursor-not-allowed'
+                            : channel === m
+                            ? 'bg-[#2D328C]/10 border-[#2D328C] text-[#2D328C]'
+                            : 'border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {m === 'bKash' && <BkashLogoSvg className="w-6 h-6" />}
+                        {m === 'Nagad' && (
+                          <NagadLogoSvg className={`w-6 h-6 ${isDisabled ? 'grayscale' : ''}`} />
+                        )}
+                        <span>{m}</span>
+                        {isDisabled && (
+                          <span className="text-[9px] font-semibold text-rose-600 leading-none">
+                            {language === 'bn' ? 'বন্ধ' : 'Closed'}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

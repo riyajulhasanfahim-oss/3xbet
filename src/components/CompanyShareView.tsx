@@ -25,6 +25,7 @@ interface CompanyShareViewProps {
   session: UserSession | null;
   shares: CompanySharePurchase[];
   paymentNumbers?: { bKash: string; Nagad: string };
+  nagadEnabled?: boolean;
   pricePerPercent?: number;
   monthlyProfitPerPercent?: number;
   autoApproveShares?: boolean;
@@ -47,7 +48,8 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
   language,
   session,
   shares,
-  paymentNumbers = { bKash: '01884267928', Nagad: '01888-552209' },
+  paymentNumbers = { bKash: '01884267928', Nagad: '' },
+  nagadEnabled = false,
   pricePerPercent = 10000,
   monthlyProfitPerPercent = 5000,
   autoApproveShares = true,
@@ -610,7 +612,13 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
             <div className="space-y-3">
               <div className="border-l-4 border-[#18237D] pl-2.5">
                 <h3 className="font-bold text-sm sm:text-base text-[#1E2235]">
-                  {language === 'bn' ? '২. পেমেন্ট মাধ্যম (বিকাশ / নগদ)' : '2. Payment Method (bKash / Nagad)'}
+                  {nagadEnabled
+                    ? language === 'bn'
+                      ? '২. পেমেন্ট মাধ্যম (বিকাশ / নগদ)'
+                      : '2. Payment Method (bKash / Nagad)'
+                    : language === 'bn'
+                    ? '২. পেমেন্ট মাধ্যম (বিকাশ)'
+                    : '2. Payment Method (bKash)'}
                 </h3>
               </div>
 
@@ -635,18 +643,29 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setMethod('Nagad')}
+                  disabled={!nagadEnabled}
+                  onClick={() => {
+                    if (nagadEnabled) setMethod('Nagad');
+                  }}
                   className={`rounded-xl p-3 border-2 flex items-center justify-center gap-3 transition-all ${
-                    method === 'Nagad'
+                    !nagadEnabled
+                      ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-65 cursor-not-allowed'
+                      : method === 'Nagad'
                       ? 'bg-[#ED6E0A]/10 border-[#ED6E0A] text-[#1E2235] shadow-xs'
                       : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  <NagadLogoSvg className="w-9 h-9" />
+                  <NagadLogoSvg className={`w-9 h-9 ${!nagadEnabled ? 'grayscale' : ''}`} />
                   <div className="text-left">
                     <div className="font-display font-bold text-sm">Nagad</div>
-                    <div className="text-[11px] text-slate-500">
-                      {language === 'bn' ? 'নগদ পেমেন্ট' : 'Nagad Send Money'}
+                    <div className={`text-[11px] ${!nagadEnabled ? 'text-rose-600 font-semibold' : 'text-slate-500'}`}>
+                      {nagadEnabled
+                        ? language === 'bn'
+                          ? 'নগদ পেমেন্ট'
+                          : 'Nagad Send Money'
+                        : language === 'bn'
+                        ? 'আপাতত বন্ধ'
+                        : 'Temporarily Closed'}
                     </div>
                   </div>
                 </button>
