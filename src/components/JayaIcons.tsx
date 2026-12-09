@@ -1,46 +1,27 @@
 import React from 'react';
 import { CategoryId, DrawerNavId } from '../types/jaya9';
 
+const JOYA9_LOGO_IMG = '/assets/aistudio/IMG_20261209_092457_130_1cb615cb.jpg';
+
 export const Jaya9Logo: React.FC<{ className?: string }> = ({ className = 'h-7' }) => (
-  <svg
-    viewBox="0 0 166 42"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-label="3XBET"
-  >
-    <defs>
-      <linearGradient id="brand3xbetTextGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#FFE600" />
-        <stop offset="48%" stopColor="#FF9D00" />
-        <stop offset="100%" stopColor="#F25200" />
-      </linearGradient>
-    </defs>
-    {/* Yellow accent notch above 3X */}
-    <polygon points="8,4 20,4 14,10" fill="#FFE600" />
-    <text
-      x="6"
-      y="34"
-      fill="url(#brand3xbetTextGrad)"
-      fontFamily="Outfit, sans-serif"
-      fontWeight="900"
-      fontStyle="italic"
-      fontSize="32"
-      letterSpacing="1.2"
-    >
-      3XBET
-    </text>
-  </svg>
+  <div className={`${className} inline-flex items-center gap-1.5 select-none`} aria-label="Joya9">
+    <img
+      src={JOYA9_LOGO_IMG}
+      alt="Joya9 J9 Logo"
+      className="h-full aspect-square rounded-md object-cover bg-white shadow-xs shrink-0"
+    />
+    <span className="font-display font-black italic text-xl sm:text-2xl tracking-wide leading-none bg-gradient-to-b from-[#FFE600] via-[#FF9D00] to-[#F25200] bg-clip-text text-transparent drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]">
+      Joya9
+    </span>
+  </div>
 );
 
 export const J9AppIcon: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
-  <div
-    className={`${className} rounded-lg bg-gradient-to-br from-[#FF8400] to-[#E65100] flex items-center justify-center shadow-sm shrink-0`}
-  >
-    <span className="font-display font-extrabold italic text-white text-base tracking-tight leading-none">
-      3X
-    </span>
-  </div>
+  <img
+    src={JOYA9_LOGO_IMG}
+    alt="Joya9 App Icon"
+    className={`${className} rounded-lg object-cover bg-white shadow-sm border border-orange-200 shrink-0`}
+  />
 );
 
 export const BangladeshFlagIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (

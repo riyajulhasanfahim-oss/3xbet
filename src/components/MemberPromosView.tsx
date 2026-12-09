@@ -174,7 +174,7 @@ export const MemberPromosView: React.FC<MemberPromosViewProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1 max-w-[70%]">
                     <div className="inline-block font-display font-black italic text-base tracking-tight bg-gradient-to-r from-[#FDE047] via-[#F97316] to-[#EF4444] bg-clip-text text-transparent drop-shadow">
-                      3XBET
+                      Joya9
                     </div>
                     <h4 className="text-white font-extrabold text-sm sm:text-base leading-snug drop-shadow">
                       {language === 'bn' ? promo.badgeTopBn : promo.badgeTopEn}

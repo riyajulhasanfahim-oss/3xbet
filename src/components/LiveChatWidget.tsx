@@ -32,8 +32,8 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
       sender: 'agent',
       text:
         language === 'bn'
-          ? 'আসসালামু আলাইকুম! 3XBET সাপোর্টে স্বাগতম। ডিপোজিট, ১২% বোনাস বা ক্রিকেট এক্সচেঞ্জ নিয়ে কীভাবে সাহায্য করতে পারি?'
-          : 'Hello! Welcome to 3XBET Support. How can we help with deposits, 12% bonus, or Cricket Exchange?',
+          ? 'আসসালামু আলাইকুম! Joya9 সাপোর্টে স্বাগতম। ডিপোজিট, ১২% বোনাস বা ক্রিকেট এক্সচেঞ্জ নিয়ে কীভাবে সাহায্য করতে পারি?'
+          : 'Hello! Welcome to Joya9 Support. How can we help with deposits, 12% bonus, or Cricket Exchange?',
     },
   ]);
 

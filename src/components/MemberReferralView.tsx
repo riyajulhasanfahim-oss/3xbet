@@ -96,7 +96,7 @@ export const MemberReferralView: React.FC<MemberReferralViewProps> = ({
   const [feedback, setFeedback] = useState<string>('');
 
   const referralCode = session.referralCode || 'GM45UR32984';
-  const referralLink = `https://3xbet.com/?ref=${referralCode}`;
+  const referralLink = `https://joya9.com/?ref=${referralCode}`;
 
   const totalDeposit = useMemo(
     () =>
@@ -324,7 +324,7 @@ export const MemberReferralView: React.FC<MemberReferralViewProps> = ({
 
               <div className="relative z-10 space-y-1 mb-4">
                 <h3 className="font-display font-extrabold text-lg sm:text-xl text-[#FACC15] drop-shadow">
-                  3XBET এর নতুন রেফারেল প্রোগ্রাম
+                  Joya9 এর নতুন রেফারেল প্রোগ্রাম
                 </h3>
                 <p className="text-sm sm:text-base font-bold text-white">
                   এজেন্টের ৪টি সুপার কমিশন উপভোগ করুন
@@ -457,7 +457,7 @@ export const MemberReferralView: React.FC<MemberReferralViewProps> = ({
                 <p className="text-[11px] text-white/75">
                   {language === 'bn'
                     ? 'আপনার রেফারেল এজেন্ট প্রোফাইল চালু করতে ৳২২৯ স্বাগতম রিওয়ার্ড সংগ্রহ করুন।'
-                    : 'Claim your ৳229 starter reward for activating your 3XBET Agent profile.'}
+                    : 'Claim your ৳229 starter reward for activating your Joya9 Agent profile.'}
                 </p>
               </div>
               <button

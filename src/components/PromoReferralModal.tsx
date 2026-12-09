@@ -25,7 +25,7 @@ export const PromoReferralModal: React.FC<PromoReferralModalProps> = ({
 
   const copy = UI_COPY[language];
   const info = INFO_SECTIONS[language];
-  const referralLink = 'https://3xbet.com/?ref=3XBETVIP';
+  const referralLink = 'https://joya9.com/?ref=JOYA9VIP';
 
   const handleCopy = () => {
     if (navigator.clipboard) {
@@ -51,7 +51,7 @@ export const PromoReferralModal: React.FC<PromoReferralModalProps> = ({
               {modalType === 'promotions' && copy.promotionsTitle}
               {modalType === 'referral' && copy.referralTitle}
               {modalType === 'app' &&
-                (language === 'bn' ? '3XBET মোবাইল অ্যাপ' : '3XBET Mobile App')}
+                (language === 'bn' ? 'Joya9 মোবাইল অ্যাপ' : 'Joya9 Mobile App')}
               {modalType === 'about' && info.aboutTitle}
             </h3>
           </div>
@@ -148,12 +148,12 @@ export const PromoReferralModal: React.FC<PromoReferralModalProps> = ({
               </div>
               <div className="space-y-1.5">
                 <h4 className="font-bold text-lg">
-                  {language === 'bn' ? '3XBET Android APK ডাউনলোড' : 'Download 3XBET Android App'}
+                  {language === 'bn' ? 'Joya9 Android APK ডাউনলোড' : 'Download Joya9 Android App'}
                 </h4>
                 <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto leading-relaxed">
                   {language === 'bn'
                     ? 'অ্যান্ড্রয়েড ফোনে দ্রুত লগইন, লাইভ ক্রিকেট স্কোর এবং ওয়ান-ট্যাপ গেমিং অভিজ্ঞতার জন্য অফিসিয়াল মোবাইল অ্যাপ ব্যবহার করুন।'
-                    : 'Install the 3XBET mobile web app on Android or iOS for instant login, live cricket odds, and smooth one-tap gameplay.'}
+                    : 'Install the Joya9 mobile web app on Android or iOS for instant login, live cricket odds, and smooth one-tap gameplay.'}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-left text-xs text-slate-700 space-y-1">

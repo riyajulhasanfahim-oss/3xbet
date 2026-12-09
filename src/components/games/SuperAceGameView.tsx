@@ -630,7 +630,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
           {/* Bottom Certification Strip matching Screenshot 1 */}
           <div className="mt-3 pt-2 border-t border-white/15 w-full text-center space-y-1">
             <div className="flex items-center justify-center gap-3 text-[11px] font-display font-bold text-white/90">
-              <span className="text-amber-300 font-black tracking-wider">3XBET × JILI</span>
+              <span className="text-amber-300 font-black tracking-wider">Joya9 × JILI</span>
               <span>MGA</span>
               <span className="italic">ga</span>
               <span className="text-[9px] leading-tight text-left">
@@ -640,7 +640,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
               </span>
             </div>
             <p className="text-[9px] text-white/75 tracking-wide">
-              3XBET.COM 2026 © JILI® ALL RIGHTS RESERVED
+              JOYA9.COM 2026 © JILI® ALL RIGHTS RESERVED
             </p>
           </div>
         </div>
@@ -1239,7 +1239,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                   {activePanel === 'tournament' &&
                     `Your Session Rank Score: ${(comboHits * 120 + spinCount * 15).toLocaleString()} pts`}
                   {activePanel === 'bell' &&
-                    '3XBET × JILI SuperAce Event: Daily 12% deposit bonus & 10x puzzle multiplier rewards active.'}
+                    'Joya9 × JILI SuperAce Event: Daily 12% deposit bonus & 10x puzzle multiplier rewards active.'}
                 </p>
               </div>
             )}

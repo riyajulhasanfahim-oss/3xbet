@@ -5,11 +5,13 @@ import { Language } from '../types/jaya9';
 interface InfoFooterSectionProps {
   language: Language;
   onOpenAbout: () => void;
+  onOpenShare: () => void;
 }
 
 export const InfoFooterSection: React.FC<InfoFooterSectionProps> = ({
   language,
   onOpenAbout,
+  onOpenShare,
 }) => {
   const info = INFO_SECTIONS[language];
   const copy = UI_COPY[language];
@@ -31,7 +33,7 @@ export const InfoFooterSection: React.FC<InfoFooterSectionProps> = ({
         </div>
 
         <div className="mt-6 pt-4 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <button
               type="button"
               onClick={onOpenAbout}
@@ -40,7 +42,15 @@ export const InfoFooterSection: React.FC<InfoFooterSectionProps> = ({
               {copy.aboutLink}
             </button>
             <span aria-hidden="true">·</span>
-            <span>3XBET Exchange</span>
+            <button
+              type="button"
+              onClick={onOpenShare}
+              className="text-[#ED6E0A] underline underline-offset-4 hover:text-[#2D328C] font-semibold py-1"
+            >
+              {language === 'bn' ? 'কোম্পানি শেয়ার' : 'Company Share'}
+            </button>
+            <span aria-hidden="true">·</span>
+            <span>Joya9 Exchange</span>
           </div>
           <p className="text-slate-500">{copy.copyright}</p>
         </div>

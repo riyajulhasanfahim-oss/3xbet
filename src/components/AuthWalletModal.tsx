@@ -95,7 +95,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanName = username.trim() || '3XPlayer';
+    const cleanName = username.trim() || 'Joya9Player';
     const cleanPhone = phone.trim() || '01700000000';
     const codeSuffix = Math.floor(10000 + Math.random() * 89999);
     const nextUser: UserSession = {
@@ -104,7 +104,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
       balance: 0,
       bonusClaimed: 0,
       password: password || '123456',
-      referralCode: `GM45UR${codeSuffix}`,
+      referralCode: `J9VIP${codeSuffix}`,
       vouchersClaimed: [],
       turnoverRequired: 0,
       turnoverCompleted: 0,
@@ -112,8 +112,8 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
       inboxMessages: [
         {
           id: `welcome-${Date.now()}`,
-          titleBn: '3XBET অ্যাকাউন্টে স্বাগতম!',
-          titleEn: 'Welcome to 3XBET!',
+          titleBn: 'Joya9 অ্যাকাউন্টে স্বাগতম!',
+          titleEn: 'Welcome to Joya9!',
           bodyBn:
             'আপনার নিবন্ধন সফল হয়েছে। এখন আমানত, ৩৫০% স্বাগতম বোনাস, সুপারিশ এবং সকল প্রোফাইল সুবিধা ব্যবহার করতে পারবেন।',
           bodyEn:

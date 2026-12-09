@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { AuthModalTab, AuthWalletModal } from './components/AuthWalletModal';
+import { CompanyShareView } from './components/CompanyShareView';
 import { GameGrid } from './components/GameGrid';
 import { GamePlayModal } from './components/GamePlayModal';
 import { HeroCarousel } from './components/HeroCarousel';
@@ -34,6 +35,7 @@ import { CATEGORY_TABS, GAMES_CATALOG, UI_COPY } from './data/jaya9Data';
 import {
   BankAccountInfo,
   CategoryId,
+  CompanySharePurchase,
   DrawerNavId,
   GameItem,
   Language,
@@ -45,6 +47,7 @@ import {
 const STORAGE_LANG_KEY = 'jaya9_lang';
 const STORAGE_USER_KEY = 'jaya9_demo_user';
 const STORAGE_TX_KEY = 'jaya9_wallet_txs';
+const STORAGE_SHARES_KEY = 'jaya9_company_shares';
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => {
@@ -91,8 +94,17 @@ export default function App() {
   const [chatOpenSignal, setChatOpenSignal] = useState(0);
   const [authGateNotice, setAuthGateNotice] = useState('');
 
-  // Modals
+  // Modals & Internal Pages
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
+  const [sharePageOpen, setSharePageOpen] = useState(false);
+  const [companyShares, setCompanyShares] = useState<CompanySharePurchase[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_SHARES_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [authModal, setAuthModal] = useState<{ open: boolean; tab: AuthModalTab }>({
     open: false,
     tab: 'login',
@@ -128,11 +140,37 @@ export default function App() {
     }
   }, [transactions]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_SHARES_KEY, JSON.stringify(companyShares));
+    } catch {
+      // ignore storage errors
+    }
+  }, [companyShares]);
+
   const copy = UI_COPY[language];
   const demoBalance = session ? session.balance : 1500;
   const unreadInboxCount = (session?.inboxMessages || []).filter((m) => !m.read).length;
 
+  const openSharePage = () => {
+    setSelectedGame(null);
+    setSharePageOpen(true);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (window.location.hash !== '#company-share') {
+      window.history.pushState({ page: 'company-share' }, '', '#company-share');
+    }
+  };
+
+  const closeSharePage = () => {
+    setSharePageOpen(false);
+    if (window.location.hash === '#company-share') {
+      window.history.replaceState(null, '', '#lobby');
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   const openGamePage = (game: GameItem) => {
+    setSharePageOpen(false);
     setSelectedGame(game);
     window.scrollTo({ top: 0, behavior: 'auto' });
     const nextHash = `#game/${game.id}`;
@@ -143,7 +181,8 @@ export default function App() {
 
   const closeGamePage = () => {
     setSelectedGame(null);
-    if (window.location.hash.startsWith('#game/')) {
+    setSharePageOpen(false);
+    if (window.location.hash.startsWith('#game/') || window.location.hash === '#company-share') {
       window.history.replaceState(null, '', '#lobby');
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -155,9 +194,14 @@ export default function App() {
       if (h.startsWith('#game/')) {
         const id = h.slice('#game/'.length);
         const found = GAMES_CATALOG.find((g) => g.id === id) || null;
+        setSharePageOpen(false);
         setSelectedGame(found);
+      } else if (h === '#company-share') {
+        setSelectedGame(null);
+        setSharePageOpen(true);
       } else {
         setSelectedGame(null);
+        setSharePageOpen(false);
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -355,14 +399,19 @@ export default function App() {
 
   const handleClaimVoucher = (rawCode: string): { ok: boolean; message: string } => {
     const code = rawCode.trim().toUpperCase();
-    const rewardAmount = code === 'WELCOME500' ? 500 : code === '3XBET100' ? 100 : 0;
+    const rewardAmount =
+      code === 'WELCOME500'
+        ? 500
+        : code === 'JOYA9100' || code === '3XBET100'
+        ? 100
+        : 0;
     if (!rewardAmount) {
       return {
         ok: false,
         message:
           language === 'bn'
-            ? 'সঠিক ভাউচার কোড নয়। চেষ্টা করুন: 3XBET100 বা WELCOME500'
-            : 'Invalid voucher code. Try 3XBET100 or WELCOME500.',
+            ? 'সঠিক ভাউচার কোড নয়। চেষ্টা করুন: JOYA9100 বা WELCOME500'
+            : 'Invalid voucher code. Try JOYA9100 or WELCOME500.',
       };
     }
     if ((session?.vouchersClaimed || []).includes(code)) {
@@ -686,8 +735,16 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Area: Dedicated Internal Game Page OR Member Pages OR Public Lobby */}
-      {selectedGame ? (
+      {/* Main Content Area: Company Share Page OR Dedicated Game Page OR Member Pages OR Public Lobby */}
+      {sharePageOpen ? (
+        <CompanyShareView
+          language={language}
+          session={session}
+          shares={companyShares}
+          onPurchaseShare={(purchase) => setCompanyShares((prev) => [purchase, ...prev])}
+          onBack={closeSharePage}
+        />
+      ) : selectedGame ? (
         <GamePlayModal
           game={selectedGame}
           language={language}
@@ -944,6 +1001,7 @@ export default function App() {
           <InfoFooterSection
             language={language}
             onOpenAbout={() => setInfoModal('about')}
+            onOpenShare={openSharePage}
           />
         </main>
       )}

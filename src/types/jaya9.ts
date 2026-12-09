@@ -122,3 +122,16 @@ export interface WalletTransaction {
   trxId: string;
   createdAt: string;
 }
+
+export interface CompanySharePurchase {
+  id: string;
+  certificateNo: string;
+  holderName: string;
+  holderEmail?: string;
+  percent: number;
+  amount: number;
+  method: 'bKash' | 'Nagad';
+  senderPhone: string;
+  trxId: string;
+  createdAt: string;
+}

@@ -522,15 +522,15 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 >
                   <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
                     {language === 'bn'
-                      ? 'প্রোমো কোড লিখুন: 3XBET100 (৳১০০) অথবা WELCOME500 (৳৫০০)'
-                      : 'Try promo codes: 3XBET100 (৳100) or WELCOME500 (৳500)'}
+                      ? 'প্রোমো কোড লিখুন: JOYA9100 (৳১০০) অথবা WELCOME500 (৳৫০০)'
+                      : 'Try promo codes: JOYA9100 (৳100) or WELCOME500 (৳500)'}
                   </div>
                   <input
                     type="text"
                     required
                     value={voucherCode}
                     onChange={(e) => setVoucherCode(e.target.value)}
-                    placeholder="3XBET100"
+                    placeholder="JOYA9100"
                     className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:border-[#182885]"
                   />
                   <button
@@ -766,16 +766,16 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                   <p className="text-slate-700 leading-relaxed">
                     {subPanel === 'contact_whatsapp' &&
                       (language === 'bn'
-                        ? 'আমাদের অফিসিয়াল হোয়াটসঅ্যাপ সাপোর্ট নম্বর: +880 1700-3XBET (২৪/৭ সক্রিয়)'
-                        : 'Official WhatsApp Support: +880 1700-3XBET (Active 24/7)')}
+                        ? 'আমাদের অফিসিয়াল হোয়াটসঅ্যাপ সাপোর্ট নম্বর: +880 1700-JOYA99 (২৪/৭ সক্রিয়)'
+                        : 'Official WhatsApp Support: +880 1700-JOYA99 (Active 24/7)')}
                     {subPanel === 'contact_telegram' &&
                       (language === 'bn'
-                        ? 'অফিসিয়াল টেলিগ্রাম চ্যানেল ও প্রোমো আপডেট: @3XBET_OfficialBD'
-                        : 'Official Telegram Channel & Promo Updates: @3XBET_OfficialBD')}
+                        ? 'অফিসিয়াল টেলিগ্রাম চ্যানেল ও প্রোমো আপডেট: @Joya9_OfficialBD'
+                        : 'Official Telegram Channel & Promo Updates: @Joya9_OfficialBD')}
                     {subPanel === 'contact_facebook' &&
                       (language === 'bn'
-                        ? 'ফেসবুক অফিশিয়াল কমিউনিটি পেজ: fb.com/3XBETBangla'
-                        : 'Official Facebook Page: fb.com/3XBETBangla')}
+                        ? 'ফেসবুক অফিশিয়াল কমিউনিটি পেজ: fb.com/Joya9Bangla'
+                        : 'Official Facebook Page: fb.com/Joya9Bangla')}
                   </p>
                   <button
                     type="button"

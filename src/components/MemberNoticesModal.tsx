@@ -120,7 +120,7 @@ export const MemberNoticesModal: React.FC<MemberNoticesModalProps> = ({
                     2. Use Official Deposit Channels Only
                   </h4>
                   <p className="text-slate-700">
-                    Always transfer funds through channels listed on our official 3XBET deposit
+                    Always transfer funds through channels listed on our official Joya9 deposit
                     panel. Never send funds to unverified personal numbers without checking Live Chat.
                   </p>
                 </div>
