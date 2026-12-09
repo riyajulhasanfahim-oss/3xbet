@@ -47,7 +47,7 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
   language,
   session,
   shares,
-  paymentNumbers = { bKash: '01799-448812', Nagad: '01888-552209' },
+  paymentNumbers = { bKash: '01884267928', Nagad: '01888-552209' },
   pricePerPercent = 10000,
   monthlyProfitPerPercent = 5000,
   autoApproveShares = true,

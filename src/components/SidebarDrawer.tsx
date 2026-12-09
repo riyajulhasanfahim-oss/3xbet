@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ShieldCheck, X } from 'lucide-react';
+import { Briefcase, ShieldCheck, X } from 'lucide-react';
 import { DRAWER_ITEMS } from '../data/jaya9Data';
 import { DrawerNavId, Language } from '../types/jaya9';
 import { CategoryIcon, Jaya9Logo } from './JayaIcons';
@@ -10,6 +10,7 @@ interface SidebarDrawerProps {
   language: Language;
   activeNav: DrawerNavId;
   onSelectNav: (id: DrawerNavId) => void;
+  onOpenAgent?: () => void;
   onOpenAdmin?: () => void;
 }
 
@@ -19,6 +20,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
   language,
   activeNav,
   onSelectNav,
+  onOpenAgent,
   onOpenAdmin,
 }) => {
   useEffect(() => {
@@ -91,6 +93,21 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
               </button>
             );
           })}
+          {onOpenAgent && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenAgent();
+              }}
+              className="w-full min-h-[52px] px-6 py-3 flex items-center gap-5 text-left border-t border-slate-200 bg-emerald-50/70 hover:bg-emerald-100/70 transition-colors duration-150"
+            >
+              <Briefcase className="w-6 h-6 shrink-0 text-emerald-700" />
+              <span className="text-[16px] font-semibold text-emerald-800 whitespace-nowrap truncate">
+                {language === 'bn' ? 'এজেন্ট ড্যাশবোর্ড' : 'Agent Dashboard'}
+              </span>
+            </button>
+          )}
           {onOpenAdmin && (
             <button
               type="button"

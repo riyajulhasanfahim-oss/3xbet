@@ -3,7 +3,7 @@ import { PlatformControlConfig } from '../types/jaya9';
 export const DEFAULT_ADMIN_CONFIG: PlatformControlConfig = {
   adminPin: 'admin99',
   paymentNumbers: {
-    bKash: '01799-448812',
+    bKash: '01884267928',
     Nagad: '01888-552209',
     Rocket: '01977-331144',
     Upay: '01666-774420',
@@ -14,6 +14,7 @@ export const DEFAULT_ADMIN_CONFIG: PlatformControlConfig = {
   reloadBonusPercent: 9,
   sharePricePerPercent: 10000,
   shareMonthlyProfitPerPercent: 5000,
+  agentFee: 1000,
   autoApproveDeposits: true,
   autoApproveShares: true,
   marqueeTextBn:

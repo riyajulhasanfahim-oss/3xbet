@@ -153,6 +153,25 @@ export interface MemberAccountRecord extends UserSession {
   joinedAt: string;
 }
 
+export interface AgentApplication {
+  id: string;
+  agentCode: string;
+  applicantName: string;
+  phone: string;
+  email: string;
+  username?: string;
+  feeAmount: number;
+  method: 'bKash' | 'Nagad';
+  trxId: string;
+  status: 'pending' | 'approved' | 'rejected';
+  commissionBalance: number;
+  totalWithdrawn: number;
+  invitedCount: number;
+  teamVolume: number;
+  createdAt: string;
+  approvedAt?: string;
+}
+
 export interface PlatformControlConfig {
   adminPin: string;
   paymentNumbers: {
@@ -167,6 +186,7 @@ export interface PlatformControlConfig {
   reloadBonusPercent: number;
   sharePricePerPercent: number;
   shareMonthlyProfitPerPercent: number;
+  agentFee: number;
   autoApproveDeposits: boolean;
   autoApproveShares: boolean;
   marqueeTextBn: string;

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { AdminPanelView } from './components/AdminPanelView';
+import { AgentDashboardView } from './components/AgentDashboardView';
 import { AuthModalTab, AuthWalletModal } from './components/AuthWalletModal';
 import { CompanyShareView } from './components/CompanyShareView';
 import { GameGrid } from './components/GameGrid';
@@ -35,6 +36,7 @@ import { SidebarDrawer } from './components/SidebarDrawer';
 import { DEFAULT_ADMIN_CONFIG } from './data/adminDefaults';
 import { CATEGORY_TABS, GAMES_CATALOG, UI_COPY } from './data/jaya9Data';
 import {
+  AgentApplication,
   BankAccountInfo,
   CategoryId,
   CompanySharePurchase,
@@ -54,6 +56,8 @@ const STORAGE_TX_KEY = 'jaya9_wallet_txs';
 const STORAGE_SHARES_KEY = 'jaya9_company_shares';
 const STORAGE_ADMIN_CFG_KEY = 'joya9_admin_config';
 const STORAGE_MEMBERS_KEY = 'joya9_members_registry';
+const STORAGE_AGENT_APPS_KEY = 'joya9_agent_apps';
+const STORAGE_CURRENT_AGENT_ID_KEY = 'joya9_current_agent_id';
 
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => {
@@ -103,11 +107,33 @@ export default function App() {
   // Modals & Internal Pages
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [sharePageOpen, setSharePageOpen] = useState(false);
+  const [agentPageOpen, setAgentPageOpen] = useState(() => {
+    try {
+      return window.location.hash === '#agent-dashboard';
+    } catch {
+      return false;
+    }
+  });
   const [adminPageOpen, setAdminPageOpen] = useState(() => {
     try {
       return window.location.hash === '#admin';
     } catch {
       return false;
+    }
+  });
+  const [agentApplications, setAgentApplications] = useState<AgentApplication[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_AGENT_APPS_KEY);
+      return saved ? (JSON.parse(saved) as AgentApplication[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [currentAgentId, setCurrentAgentId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(STORAGE_CURRENT_AGENT_ID_KEY);
+    } catch {
+      return null;
     }
   });
   const [companyShares, setCompanyShares] = useState<CompanySharePurchase[]>(() => {
@@ -121,7 +147,20 @@ export default function App() {
   const [adminConfig, setAdminConfig] = useState<PlatformControlConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_ADMIN_CFG_KEY);
-      return saved ? { ...DEFAULT_ADMIN_CONFIG, ...JSON.parse(saved) } : DEFAULT_ADMIN_CONFIG;
+      if (!saved) return DEFAULT_ADMIN_CONFIG;
+      const parsed = JSON.parse(saved) as Partial<PlatformControlConfig>;
+      const merged: PlatformControlConfig = {
+        ...DEFAULT_ADMIN_CONFIG,
+        ...parsed,
+        paymentNumbers: {
+          ...DEFAULT_ADMIN_CONFIG.paymentNumbers,
+          ...(parsed.paymentNumbers || {}),
+        },
+      };
+      if (merged.paymentNumbers.bKash === '01799-448812') {
+        merged.paymentNumbers.bKash = DEFAULT_ADMIN_CONFIG.paymentNumbers.bKash;
+      }
+      return merged;
     } catch {
       return DEFAULT_ADMIN_CONFIG;
     }
@@ -218,6 +257,42 @@ export default function App() {
     }
   }, [membersRegistry]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_AGENT_APPS_KEY, JSON.stringify(agentApplications));
+    } catch {
+      // ignore storage errors
+    }
+  }, [agentApplications]);
+
+  useEffect(() => {
+    try {
+      if (currentAgentId) {
+        localStorage.setItem(STORAGE_CURRENT_AGENT_ID_KEY, currentAgentId);
+      } else {
+        localStorage.removeItem(STORAGE_CURRENT_AGENT_ID_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [currentAgentId]);
+
+  const currentAgent = useMemo(() => {
+    if (currentAgentId) {
+      const byId = agentApplications.find((a) => a.id === currentAgentId);
+      if (byId) return byId;
+    }
+    if (session) {
+      const bySession = agentApplications.find(
+        (a) =>
+          (a.username && a.username.toLowerCase() === session.username.toLowerCase()) ||
+          a.phone === session.phone
+      );
+      if (bySession) return bySession;
+    }
+    return null;
+  }, [agentApplications, currentAgentId, session]);
+
   const copy = UI_COPY[language];
   const demoBalance = session ? session.balance : 1500;
   const unreadInboxCount = (session?.inboxMessages || []).filter((m) => !m.read).length;
@@ -225,6 +300,7 @@ export default function App() {
   const openAdminPage = () => {
     setSelectedGame(null);
     setSharePageOpen(false);
+    setAgentPageOpen(false);
     setAdminPageOpen(true);
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (window.location.hash !== '#admin') {
@@ -240,9 +316,29 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
+  const openAgentPage = () => {
+    setSelectedGame(null);
+    setSharePageOpen(false);
+    setAdminPageOpen(false);
+    setAgentPageOpen(true);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (window.location.hash !== '#agent-dashboard') {
+      window.history.pushState({ page: 'agent-dashboard' }, '', '#agent-dashboard');
+    }
+  };
+
+  const closeAgentPage = () => {
+    setAgentPageOpen(false);
+    if (window.location.hash === '#agent-dashboard') {
+      window.history.replaceState(null, '', '#lobby');
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
   const openSharePage = () => {
     setSelectedGame(null);
     setAdminPageOpen(false);
+    setAgentPageOpen(false);
     setSharePageOpen(true);
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (window.location.hash !== '#company-share') {
@@ -261,6 +357,7 @@ export default function App() {
   const openGamePage = (game: GameItem) => {
     setSharePageOpen(false);
     setAdminPageOpen(false);
+    setAgentPageOpen(false);
     setSelectedGame(game);
     window.scrollTo({ top: 0, behavior: 'auto' });
     const nextHash = `#game/${game.id}`;
@@ -273,9 +370,11 @@ export default function App() {
     setSelectedGame(null);
     setSharePageOpen(false);
     setAdminPageOpen(false);
+    setAgentPageOpen(false);
     if (
       window.location.hash.startsWith('#game/') ||
       window.location.hash === '#company-share' ||
+      window.location.hash === '#agent-dashboard' ||
       window.location.hash === '#admin'
     ) {
       window.history.replaceState(null, '', '#lobby');
@@ -302,21 +401,30 @@ export default function App() {
       if (h === '#admin') {
         setSelectedGame(null);
         setSharePageOpen(false);
+        setAgentPageOpen(false);
         setAdminPageOpen(true);
+      } else if (h === '#agent-dashboard') {
+        setSelectedGame(null);
+        setSharePageOpen(false);
+        setAdminPageOpen(false);
+        setAgentPageOpen(true);
       } else if (h.startsWith('#game/')) {
         const id = h.slice('#game/'.length);
         const found = activeCatalog.find((g) => g.id === id) || null;
         setSharePageOpen(false);
         setAdminPageOpen(false);
+        setAgentPageOpen(false);
         setSelectedGame(found);
       } else if (h === '#company-share') {
         setSelectedGame(null);
         setAdminPageOpen(false);
+        setAgentPageOpen(false);
         setSharePageOpen(true);
       } else {
         setSelectedGame(null);
         setSharePageOpen(false);
         setAdminPageOpen(false);
+        setAgentPageOpen(false);
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -823,6 +931,35 @@ export default function App() {
           };
           setMembersRegistry((prev) => [created, ...prev]);
         }}
+        agents={agentApplications}
+        onAgentDecision={(agentId, decision) =>
+          setAgentApplications((prev) =>
+            prev.map((a) =>
+              a.id === agentId
+                ? {
+                    ...a,
+                    status: decision,
+                    approvedAt:
+                      decision === 'approved'
+                        ? new Date().toLocaleDateString()
+                        : a.approvedAt,
+                  }
+                : a
+            )
+          )
+        }
+        onCreditAgentCommission={(agentId, amount) =>
+          setAgentApplications((prev) =>
+            prev.map((a) =>
+              a.id === agentId
+                ? { ...a, commissionBalance: a.commissionBalance + amount }
+                : a
+            )
+          )
+        }
+        onDeleteAgent={(agentId) =>
+          setAgentApplications((prev) => prev.filter((a) => a.id !== agentId))
+        }
         onExitAdmin={closeAdminPage}
       />
     );
@@ -1027,8 +1164,92 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Content Area: Company Share Page OR Dedicated Game Page OR Member Pages OR Public Lobby */}
-      {sharePageOpen ? (
+      {/* Main Content Area: Agent Dashboard OR Company Share Page OR Dedicated Game Page OR Member Pages OR Public Lobby */}
+      {agentPageOpen ? (
+        <AgentDashboardView
+          language={language}
+          session={session}
+          currentAgent={currentAgent}
+          agentFee={adminConfig.agentFee}
+          minWithdraw={adminConfig.minWithdraw}
+          paymentNumbers={{
+            bKash: adminConfig.paymentNumbers.bKash,
+            Nagad: adminConfig.paymentNumbers.Nagad,
+          }}
+          onSubmitApplication={(data) => {
+            const nextId = `agt-${Date.now()}`;
+            const nextApp: AgentApplication = {
+              id: nextId,
+              agentCode: `J9AGT${Math.floor(1000 + Math.random() * 8999)}`,
+              applicantName: data.applicantName,
+              phone: data.phone,
+              email: data.email,
+              username: session?.username,
+              feeAmount: adminConfig.agentFee,
+              method: data.method,
+              trxId: data.trxId,
+              status: 'pending',
+              commissionBalance: 0,
+              totalWithdrawn: 0,
+              invitedCount: 0,
+              teamVolume: 0,
+              createdAt: new Date().toLocaleDateString(),
+            };
+            setAgentApplications((prev) => [nextApp, ...prev]);
+            setCurrentAgentId(nextId);
+          }}
+          onAgentAddPlayerDeposit={(agentId, _playerName, _playerPhone, depositAmount) => {
+            const commissionEarned = 229 + Math.round(depositAmount * 0.0077);
+            setAgentApplications((prev) =>
+              prev.map((a) =>
+                a.id === agentId
+                  ? {
+                      ...a,
+                      commissionBalance: a.commissionBalance + commissionEarned,
+                      invitedCount: a.invitedCount + 1,
+                      teamVolume: a.teamVolume + depositAmount,
+                    }
+                  : a
+              )
+            );
+            return commissionEarned;
+          }}
+          onAgentWithdrawCommission={(agentId, amount, method, accountPhone) => {
+            const agent = agentApplications.find((a) => a.id === agentId);
+            setAgentApplications((prev) =>
+              prev.map((a) =>
+                a.id === agentId
+                  ? {
+                      ...a,
+                      commissionBalance: Math.max(0, a.commissionBalance - amount),
+                      totalWithdrawn: a.totalWithdrawn + amount,
+                    }
+                  : a
+              )
+            );
+            setTransactions((prev) => [
+              {
+                id: `agw-${Date.now()}`,
+                type: 'withdraw',
+                channel: method,
+                amount,
+                bonus: 0,
+                trxId: accountPhone,
+                status: 'pending',
+                username: agent?.applicantName || agent?.agentCode || 'Agent',
+                phone: accountPhone,
+                createdAt: new Date().toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              },
+              ...prev.slice(0, 49),
+            ]);
+          }}
+          onOpenChat={() => setChatOpenSignal((n) => n + 1)}
+          onBack={closeAgentPage}
+        />
+      ) : sharePageOpen ? (
         <CompanyShareView
           language={language}
           session={session}
@@ -1319,6 +1540,7 @@ export default function App() {
             language={language}
             onOpenAbout={() => setInfoModal('about')}
             onOpenShare={openSharePage}
+            onOpenAgent={openAgentPage}
             onOpenAdmin={openAdminPage}
           />
         </main>
@@ -1426,6 +1648,7 @@ export default function App() {
         language={language}
         activeNav={drawerActiveNav}
         onSelectNav={handleDrawerSelect}
+        onOpenAgent={openAgentPage}
         onOpenAdmin={openAdminPage}
       />
 

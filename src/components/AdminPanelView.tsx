@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { CATEGORY_TABS, GAMES_CATALOG } from '../data/jaya9Data';
 import {
+  AgentApplication,
   CategoryId,
   CompanySharePurchase,
   GameItem,
@@ -45,6 +46,7 @@ type AdminSection =
   | 'overview'
   | 'transactions'
   | 'shares'
+  | 'agents'
   | 'users'
   | 'payments'
   | 'games'
@@ -70,6 +72,10 @@ interface AdminPanelViewProps {
   onShareDecision: (shareId: string, decision: 'approved' | 'rejected') => void;
   onPayShareDividend: (shareId: string) => void;
   onDeleteShare: (shareId: string) => void;
+  agents: AgentApplication[];
+  onAgentDecision: (agentId: string, decision: 'approved' | 'rejected') => void;
+  onCreditAgentCommission: (agentId: string, amount: number) => void;
+  onDeleteAgent: (agentId: string) => void;
   members: MemberAccountRecord[];
   onToggleMemberStatus: (memberId: string) => void;
   onSendMemberMessage: (memberId: string, title: string, body: string) => void;
@@ -91,6 +97,10 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   onShareDecision,
   onPayShareDividend,
   onDeleteShare,
+  agents,
+  onAgentDecision,
+  onCreditAgentCommission,
+  onDeleteAgent,
   members,
   onToggleMemberStatus,
   onSendMemberMessage,
@@ -156,6 +166,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [shareProfitDraft, setShareProfitDraft] = useState(
     String(config.shareMonthlyProfitPerPercent)
   );
+  const [agentFeeDraft, setAgentFeeDraft] = useState(String(config.agentFee));
   const [marqueeBnDraft, setMarqueeBnDraft] = useState(config.marqueeTextBn);
   const [marqueeEnDraft, setMarqueeEnDraft] = useState(config.marqueeTextEn);
 
@@ -177,6 +188,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const pendingShareCount = useMemo(
     () => shares.filter((s) => s.status === 'pending').length,
     [shares]
+  );
+
+  const pendingAgentCount = useMemo(
+    () => agents.filter((a) => a.status === 'pending').length,
+    [agents]
   );
 
   const stats = useMemo(() => {
@@ -273,6 +289,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       labelEn: 'Company Shares',
       icon: <Building2 className="w-4 h-4 shrink-0" />,
       badge: pendingShareCount,
+    },
+    {
+      id: 'agents',
+      labelBn: 'এজেন্ট আবেদন',
+      labelEn: 'Agent Requests',
+      icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
+      badge: pendingAgentCount,
     },
     {
       id: 'users',
@@ -635,17 +658,25 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               </div>
 
               {/* Pending Approvals Queue */}
-              {(pendingTxCount > 0 || pendingShareCount > 0) && (
+              {(pendingTxCount > 0 || pendingShareCount > 0 || pendingAgentCount > 0) && (
                 <section className="bg-white border border-amber-300 rounded-lg overflow-hidden">
                   <div className="px-4 py-3 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
                     <h2 className="font-bold text-sm text-amber-950">
                       {language === 'bn'
-                        ? `অনুমোদনের জন্য অপেক্ষমান (${pendingTxCount + pendingShareCount})`
-                        : `Pending Approvals (${pendingTxCount + pendingShareCount})`}
+                        ? `অনুমোদনের জন্য অপেক্ষমান (${pendingTxCount + pendingShareCount + pendingAgentCount})`
+                        : `Pending Approvals (${pendingTxCount + pendingShareCount + pendingAgentCount})`}
                     </h2>
                     <button
                       type="button"
-                      onClick={() => setSection(pendingTxCount > 0 ? 'transactions' : 'shares')}
+                      onClick={() =>
+                        setSection(
+                          pendingAgentCount > 0
+                            ? 'agents'
+                            : pendingTxCount > 0
+                            ? 'transactions'
+                            : 'shares'
+                        )
+                      }
                       className="text-xs font-semibold text-[#18237D] hover:underline"
                     >
                       {language === 'bn' ? 'সব দেখুন' : 'View All'}
@@ -750,6 +781,62 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                               onClick={() => {
                                 onShareDecision(sh.id, 'rejected');
                                 notify(language === 'bn' ? 'শেয়ার বাতিল করা হয়েছে।' : 'Share rejected.');
+                              }}
+                              className="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold"
+                            >
+                              {language === 'bn' ? 'বাতিল' : 'Reject'}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+
+                    {agents
+                      .filter((a) => a.status === 'pending')
+                      .slice(0, 5)
+                      .map((ag) => (
+                        <div
+                          key={ag.id}
+                          className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-3">
+                            {ag.method === 'bKash' ? (
+                              <BkashLogoSvg className="w-7 h-7" />
+                            ) : (
+                              <NagadLogoSvg className="w-7 h-7" />
+                            )}
+                            <div>
+                              <div className="font-semibold text-[#0F172A]">
+                                {language === 'bn' ? 'নতুন এজেন্ট আবেদন' : 'Agent Request'} ·{' '}
+                                {ag.applicantName} ({ag.agentCode})
+                              </div>
+                              <div className="text-slate-500 font-mono tabular-nums">
+                                {ag.method} · {ag.trxId} · {ag.phone}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="font-display font-bold text-sm tabular-nums text-[#ED6E0A]">
+                              ৳{ag.feeAmount.toLocaleString()}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onAgentDecision(ag.id, 'approved');
+                                notify(
+                                  language === 'bn'
+                                    ? `${ag.applicantName}-এর এজেন্ট ড্যাশবোর্ড অনুমোদিত হয়েছে!`
+                                    : `Approved Agent Dashboard for ${ag.applicantName}!`
+                                );
+                              }}
+                              className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                            >
+                              {language === 'bn' ? 'অনুমোদন' : 'Approve'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onAgentDecision(ag.id, 'rejected');
+                                notify(language === 'bn' ? 'এজেন্ট আবেদন বাতিল হয়েছে।' : 'Agent rejected.');
                               }}
                               className="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold"
                             >
@@ -1318,6 +1405,211 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                             </tr>
                           );
                         })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 3B: AGENTS & ৳1,000 APPROVALS */}
+          {section === 'agents' && (
+            <div className="space-y-6">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fee = Math.max(100, Number(agentFeeDraft) || 1000);
+                  onUpdateConfig((prev) => ({ ...prev, agentFee: fee }));
+                  notify(
+                    language === 'bn'
+                      ? `এজেন্ট আবেদন ফি ৳${fee.toLocaleString()} নির্ধারণ হয়েছে!`
+                      : `Agent activation fee updated to ৳${fee.toLocaleString()}!`
+                  );
+                }}
+                className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 flex flex-wrap items-end justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <h2 className="font-bold text-sm text-[#0F172A]">
+                    {language === 'bn'
+                      ? 'এজেন্ট অ্যাক্টিভেশন ফি (ডিফল্ট ৳১,০০০)'
+                      : 'Agent Activation Fee (Default ৳1,000)'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {language === 'bn'
+                      ? 'এজেন্ট ফি পরিশোধ করে আবেদন করার পর এখান থেকে অনুমোদন দিলে ব্যবহারকারী এজেন্ট ড্যাশবোর্ড দেখতে পাবে।'
+                      : 'Applicants pay this fee and unlock the Agent Dashboard only after your approval.'}
+                  </p>
+                </div>
+                <div className="flex items-end gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">
+                      {language === 'bn' ? 'এজেন্ট ফি (৳)' : 'Agent Fee (৳)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={100}
+                      value={agentFeeDraft}
+                      onChange={(e) => setAgentFeeDraft(e.target.value)}
+                      className="w-32 px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono font-bold tabular-nums"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-[#18237D] hover:bg-[#10185a] text-white text-xs font-bold"
+                  >
+                    {language === 'bn' ? 'ফি সেভ করুন' : 'Save Fee'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                  <h2 className="font-bold text-sm text-[#0F172A]">
+                    {language === 'bn'
+                      ? `এজেন্ট আবেদন ও সক্রিয় এজেন্ট (${agents.length})`
+                      : `Agent Applications & Accounts (${agents.length})`}
+                  </h2>
+                  <span className="text-xs font-mono text-slate-500 tabular-nums">
+                    {agents.filter((a) => a.status === 'approved').length}{' '}
+                    {language === 'bn' ? 'সক্রিয়' : 'active'} · {pendingAgentCount}{' '}
+                    {language === 'bn' ? 'অপেক্ষমান' : 'pending'}
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">{language === 'bn' ? 'এজেন্ট ও কোড' : 'Agent & Code'}</th>
+                        <th className="px-4 py-3 font-semibold">{language === 'bn' ? 'যোগাযোগ' : 'Contact'}</th>
+                        <th className="px-4 py-3 font-semibold">{language === 'bn' ? 'পেমেন্ট ও TrxID' : 'Fee Payment'}</th>
+                        <th className="px-4 py-3 font-semibold text-right">{language === 'bn' ? 'কমিশন ও প্লেয়ার' : 'Commission & Team'}</th>
+                        <th className="px-4 py-3 font-semibold">{language === 'bn' ? 'স্ট্যাটাস' : 'Status'}</th>
+                        <th className="px-4 py-3 font-semibold text-right">{language === 'bn' ? 'অনুমোদন / অ্যাকশন' : 'Actions'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {agents.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                            {language === 'bn'
+                              ? 'এখনো কোনো এজেন্ট আবেদন জমা হয়নি। এজেন্ট ড্যাশবোর্ড পেজ থেকে ৳১,০০০ ফি দিয়ে আবেদন করলে এখানে দেখা যাবে।'
+                              : 'No agent applications yet.'}
+                          </td>
+                        </tr>
+                      ) : (
+                        agents.map((ag) => (
+                          <tr key={ag.id} className="hover:bg-slate-50/70">
+                            <td className="px-4 py-3">
+                              <div className="font-bold text-[#0F172A]">{ag.applicantName}</div>
+                              <div className="text-[11px] font-mono text-[#18237D]">
+                                {ag.agentCode} · {ag.createdAt}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-mono tabular-nums text-[#0F172A]">{ag.phone}</div>
+                              <div className="text-[11px] text-slate-500">{ag.email}</div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                {ag.method === 'bKash' ? (
+                                  <BkashLogoSvg className="w-5 h-5" />
+                                ) : (
+                                  <NagadLogoSvg className="w-5 h-5" />
+                                )}
+                                <div>
+                                  <div className="font-mono font-bold tabular-nums">
+                                    ৳{ag.feeAmount.toLocaleString()} ({ag.method})
+                                  </div>
+                                  <div className="text-[11px] font-mono text-slate-500">{ag.trxId}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono tabular-nums">
+                              <div className="font-bold text-emerald-700">
+                                ৳{ag.commissionBalance.toLocaleString()}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {ag.invitedCount} {language === 'bn' ? 'প্লেয়ার' : 'players'}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              {ag.status === 'pending' ? (
+                                <span className="text-amber-600 font-semibold">
+                                  {language === 'bn' ? 'অপেক্ষমান' : 'Pending'}
+                                </span>
+                              ) : ag.status === 'rejected' ? (
+                                <span className="text-rose-600 font-semibold">
+                                  {language === 'bn' ? 'বাতিল' : 'Rejected'}
+                                </span>
+                              ) : (
+                                <span className="text-emerald-700 font-semibold">
+                                  {language === 'bn' ? 'অনুমোদিত' : 'Approved'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                                {ag.status !== 'approved' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onAgentDecision(ag.id, 'approved');
+                                      notify(
+                                        language === 'bn'
+                                          ? `${ag.applicantName}-এর এজেন্ট ড্যাশবোর্ড চালু করা হয়েছে!`
+                                          : `Agent Dashboard unlocked for ${ag.applicantName}!`
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                                  >
+                                    {language === 'bn' ? 'এপ্রুভ করুন' : 'Approve'}
+                                  </button>
+                                )}
+                                {ag.status === 'approved' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onCreditAgentCommission(ag.id, 500);
+                                      notify(
+                                        language === 'bn'
+                                          ? `${ag.applicantName}-কে ৳৫০০ এজেন্ট বোনাস দেওয়া হয়েছে!`
+                                          : `Credited ৳500 bonus to ${ag.applicantName}!`
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded bg-[#ED6E0A] hover:bg-[#d96207] text-white font-semibold"
+                                  >
+                                    {language === 'bn' ? '+৳৫০০ বোনাস' : '+৳500 Bonus'}
+                                  </button>
+                                )}
+                                {ag.status !== 'rejected' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onAgentDecision(ag.id, 'rejected');
+                                      notify(language === 'bn' ? 'এজেন্ট স্থগিত/বাতিল করা হয়েছে।' : 'Agent rejected.');
+                                    }}
+                                    className="px-2.5 py-1 rounded bg-slate-200 hover:bg-rose-600 hover:text-white text-slate-700 font-semibold transition-colors"
+                                  >
+                                    {language === 'bn' ? 'বাতিল' : 'Reject'}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onDeleteAgent(ag.id);
+                                    notify(language === 'bn' ? 'এজেন্ট রেকর্ড মুছে ফেলা হয়েছে।' : 'Removed.');
+                                  }}
+                                  aria-label="Delete agent"
+                                  className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
                       )}
                     </tbody>
                   </table>

@@ -52,7 +52,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
   language,
   session,
   preselectedBonus,
-  paymentNumbers = { Nagad: '01888-552209', bKash: '01799-448812' },
+  paymentNumbers = { Nagad: '01888-552209', bKash: '01884267928' },
   minDeposit = 100,
   minWithdraw = 100,
   nagadBonusPercent = 3,

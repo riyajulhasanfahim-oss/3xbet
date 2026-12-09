@@ -53,7 +53,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   transactions,
   noticeMessage,
   paymentNumbers = {
-    bKash: '01799-448812',
+    bKash: '01884267928',
     Nagad: '01888-552209',
     Rocket: '01977-331144',
     Upay: '01666-774420',

@@ -7,6 +7,7 @@ interface InfoFooterSectionProps {
   language: Language;
   onOpenAbout: () => void;
   onOpenShare: () => void;
+  onOpenAgent: () => void;
   onOpenAdmin: () => void;
 }
 
@@ -14,6 +15,7 @@ export const InfoFooterSection: React.FC<InfoFooterSectionProps> = ({
   language,
   onOpenAbout,
   onOpenShare,
+  onOpenAgent,
   onOpenAdmin,
 }) => {
   const info = INFO_SECTIONS[language];
@@ -51,6 +53,14 @@ export const InfoFooterSection: React.FC<InfoFooterSectionProps> = ({
               className="text-[#ED6E0A] underline underline-offset-4 hover:text-[#2D328C] font-semibold py-1"
             >
               {language === 'bn' ? 'কোম্পানি শেয়ার' : 'Company Share'}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={onOpenAgent}
+              className="text-emerald-700 underline underline-offset-4 hover:text-[#ED6E0A] font-semibold py-1"
+            >
+              {language === 'bn' ? 'এজেন্ট ড্যাশবোর্ড' : 'Agent Dashboard'}
             </button>
             <span aria-hidden="true">·</span>
             <button
