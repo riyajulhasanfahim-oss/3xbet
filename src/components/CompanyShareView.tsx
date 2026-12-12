@@ -6,9 +6,11 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Edit3,
   Mail,
+  MessageCircle,
   Minus,
   Phone,
   Plus,
@@ -19,6 +21,7 @@ import {
 import { CompanySharePurchase, Language, UserSession } from '../types/jaya9';
 import { J9AppIcon } from './JayaIcons';
 import { BkashLogoSvg, NagadLogoSvg } from './MemberPaymentBadges';
+import { ShareholderDashboardPanel } from './ShareholderDashboardPanel';
 
 interface CompanyShareViewProps {
   language: Language;
@@ -28,8 +31,16 @@ interface CompanyShareViewProps {
   nagadEnabled?: boolean;
   pricePerPercent?: number;
   monthlyProfitPerPercent?: number;
+  minWithdraw?: number;
   autoApproveShares?: boolean;
   onPurchaseShare: (purchase: CompanySharePurchase) => void;
+  onWithdrawProfit: (
+    shareId: string,
+    amount: number,
+    method: 'bKash' | 'Nagad',
+    accountPhone: string
+  ) => void;
+  onOpenChat: () => void;
   onBack: () => void;
 }
 
@@ -52,8 +63,11 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
   nagadEnabled = false,
   pricePerPercent = 10000,
   monthlyProfitPerPercent = 5000,
-  autoApproveShares = true,
+  minWithdraw = 100,
+  autoApproveShares = false,
   onPurchaseShare,
+  onWithdrawProfit,
+  onOpenChat,
   onBack,
 }) => {
   const PRICE_PER_PERCENT = pricePerPercent;
@@ -70,6 +84,7 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
 
   // Step 1: Shareholder Info Form ('details') -> Confirm -> Step 2: Buy Share Page ('buy')
   const [step, setStep] = useState<'details' | 'buy'>('details');
+  const [buyingMore, setBuyingMore] = useState(false);
   const [holderName, setHolderName] = useState<string>(
     savedInfo?.name || session?.username || ''
   );
@@ -79,6 +94,14 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
   const [holderEmail, setHolderEmail] = useState<string>(savedInfo?.email || '');
   const [detailsError, setDetailsError] = useState<string>('');
 
+  const approvedShares = useMemo(
+    () => shares.filter((item) => item.status === 'approved'),
+    [shares]
+  );
+  const pendingShares = useMemo(
+    () => shares.filter((item) => item.status === 'pending'),
+    [shares]
+  );
   const activeShares = useMemo(
     () => shares.filter((item) => item.status !== 'rejected'),
     [shares]
@@ -220,6 +243,7 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
     onPurchaseShare(newShare);
     setTrxId('');
     setPercent(1);
+    setBuyingMore(false);
     setFeedback({
       type: 'ok',
       text: autoApproveShares
@@ -230,17 +254,31 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
         ? `আপনার ${safePercent}% শেয়ার আবেদন (৳${totalPayable.toLocaleString()}) এডমিন যাচাইয়ের জন্য পাঠানো হয়েছে!`
         : `Your ${safePercent}% share request (৳${totalPayable.toLocaleString()}) was submitted for admin approval!`,
     });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const showDashboard = approvedShares.length > 0 && !buyingMore;
+  const showPendingGate =
+    !showDashboard && pendingShares.length > 0 && approvedShares.length === 0 && !buyingMore;
+  const latestPending = pendingShares[0];
 
   return (
     <main className="flex-1 bg-[#F4F5F7] min-h-[calc(100vh-110px)] pb-24 text-[#1E2235]">
       {/* Dedicated Top Bar */}
       <div className="bg-[#18237D] text-white sticky top-12 md:top-14 z-20 border-b border-white/10 shadow-sm">
-        <div className="max-w-3xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={step === 'buy' ? () => setStep('details') : onBack}
+              onClick={() => {
+                if (buyingMore && (approvedShares.length > 0 || pendingShares.length > 0)) {
+                  setBuyingMore(false);
+                } else if (!showDashboard && !showPendingGate && step === 'buy') {
+                  setStep('details');
+                } else {
+                  onBack();
+                }
+              }}
               className="px-3 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -249,7 +287,13 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
             <J9AppIcon className="w-8 h-8 hidden sm:block" />
             <div className="min-w-0">
               <h1 className="font-display font-bold text-sm sm:text-base leading-tight truncate">
-                {language === 'bn' ? 'Joya9 কোম্পানি শেয়ার ও অংশীদারিত্ব' : 'Joya9 Company Share & Equity'}
+                {showDashboard
+                  ? language === 'bn'
+                    ? 'Joya9 শেয়ারহোল্ডার ড্যাশবোর্ড'
+                    : 'Joya9 Shareholder Dashboard'
+                  : language === 'bn'
+                  ? 'Joya9 কোম্পানি শেয়ার ও অংশীদারিত্ব'
+                  : 'Joya9 Company Share & Equity'}
               </h1>
               <p className="text-[11px] text-amber-300 leading-tight truncate">
                 {language === 'bn'
@@ -259,14 +303,135 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
             </div>
           </div>
 
-          <span className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-300/45 text-amber-200 font-display font-bold text-xs shrink-0 tabular-nums">
+          <span className="text-xs font-display font-bold text-amber-300 shrink-0 tabular-nums">
             {ownedPercent}% {language === 'bn' ? 'মালিকানা' : 'Owned'}
           </span>
         </div>
       </div>
 
-      {/* STEP 1: Shareholder Registration Details (Name, Phone, Email) */}
-      {step === 'details' ? (
+      {/* VIEW 1: APPROVED EXECUTIVE SHAREHOLDER DASHBOARD */}
+      {showDashboard ? (
+        <ShareholderDashboardPanel
+          language={language}
+          shares={approvedShares}
+          pendingShares={pendingShares}
+          holderName={holderName}
+          holderPhone={senderPhone}
+          holderEmail={holderEmail}
+          monthlyProfitPerPercent={MONTHLY_PROFIT_PER_PERCENT}
+          minWithdraw={minWithdraw}
+          nagadEnabled={nagadEnabled}
+          onBuyMoreShares={() => {
+            setBuyingMore(true);
+            if (holderName && senderPhone && holderEmail) {
+              setStep('buy');
+            } else {
+              setStep('details');
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onWithdrawProfit={onWithdrawProfit}
+        />
+      ) : showPendingGate && latestPending ? (
+        /* VIEW 2: PENDING ADMIN APPROVAL GATE */
+        <div className="max-w-xl mx-auto px-3.5 sm:px-5 pt-8">
+          <div className="rounded-xl bg-white border border-amber-300 p-6 space-y-5 text-center">
+            <div className="w-14 h-14 rounded-full bg-amber-100 text-[#ED6E0A] mx-auto flex items-center justify-center">
+              <Clock className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h2 className="font-display font-bold text-lg sm:text-xl text-[#0F172A]">
+                {language === 'bn'
+                  ? 'এডমিন অনুমোদনের অপেক্ষায় রয়েছে'
+                  : 'Waiting for Admin Approval'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
+                {language === 'bn'
+                  ? `আপনার ${latestPending.percent}% কোম্পানি শেয়ার পেমেন্ট (৳${latestPending.amount.toLocaleString()}) সফলভাবে জমা হয়েছে। এডমিন প্যানেল থেকে একসেপ্ট করার সাথে সাথেই আপনাকে সরাসরি শেয়ারহোল্ডার ড্যাশবোর্ডে নিয়ে যাওয়া হবে।`
+                  : `Your ${latestPending.percent}% company share payment (৳${latestPending.amount.toLocaleString()}) has been submitted. Once Admin approves, you will enter your Executive Shareholder Dashboard automatically.`}
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-4 text-left text-xs space-y-2.5">
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  {language === 'bn' ? 'সার্টিফিকেট নম্বর' : 'Certificate ID'}
+                </span>
+                <strong className="font-mono text-[#18237D]">{latestPending.certificateNo}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  {language === 'bn' ? 'শেয়ারহোল্ডারের নাম' : 'Shareholder'}
+                </span>
+                <strong className="text-[#0F172A]">{latestPending.holderName}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  {language === 'bn' ? 'শেয়ার ও মাসিক প্রফিট' : 'Share & Monthly Profit'}
+                </span>
+                <strong className="font-mono text-emerald-700 tabular-nums">
+                  {latestPending.percent}% · ৳
+                  {(latestPending.percent * MONTHLY_PROFIT_PER_PERCENT).toLocaleString()}/
+                  {language === 'bn' ? 'মাস' : 'mo'}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  {language === 'bn' ? 'পেমেন্ট ও TrxID' : 'Payment'}
+                </span>
+                <strong className="font-mono text-[#0F172A] flex items-center gap-1.5">
+                  {latestPending.method === 'bKash' ? (
+                    <BkashLogoSvg className="w-4 h-4" />
+                  ) : (
+                    <NagadLogoSvg className="w-4 h-4" />
+                  )}
+                  <span>
+                    {latestPending.method} · ৳{latestPending.amount.toLocaleString()} ·{' '}
+                    {latestPending.trxId}
+                  </span>
+                </strong>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-slate-200">
+                <span className="text-slate-500">
+                  {language === 'bn' ? 'বর্তমান অবস্থা' : 'Status'}
+                </span>
+                <strong className="text-amber-700">
+                  {language === 'bn' ? 'এডমিন অনুমোদন অপেক্ষমান' : 'Pending Admin Approval'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={onOpenChat}
+                className="py-2.5 rounded-lg bg-[#ED6E0A] hover:bg-[#d96207] text-white font-bold text-xs flex items-center justify-center gap-1.5"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{language === 'bn' ? 'সাপোর্ট চ্যাট' : 'Live Support'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBuyingMore(true);
+                  setStep('buy');
+                }}
+                className="py-2.5 rounded-lg bg-[#18237D] hover:bg-[#10185a] text-white font-bold text-xs"
+              >
+                {language === 'bn' ? '+ আরও শেয়ার কিনুন' : '+ Buy More Shares'}
+              </button>
+              <button
+                type="button"
+                onClick={onBack}
+                className="py-2.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-50"
+              >
+                {language === 'bn' ? 'লবিতে ফিরুন' : 'Back to Lobby'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : /* VIEW 3: STEP 1 DETAILS OR STEP 2 BUY FORM */ step === 'details' ? (
         <div className="max-w-lg mx-auto px-3.5 sm:px-5 pt-6 space-y-4">
           <div className="rounded-2xl bg-gradient-to-br from-[#141D6B] via-[#202B8A] to-[#0F172A] text-white p-5 shadow-md border border-indigo-400/25 flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-xl bg-amber-400/20 border border-amber-300/45 flex items-center justify-center text-amber-300 shrink-0">
@@ -487,7 +652,7 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
           >
             {/* Step 1: Select Share % */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between border-l-4 border-[#18237D] pl-2.5">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <div>
                   <h3 className="font-bold text-sm sm:text-base text-[#1E2235]">
                     {language === 'bn' ? '১. শেয়ারের পরিমাণ নির্বাচন করুন (%)' : '1. Select Share Percentage (%)'}
@@ -610,7 +775,7 @@ export const CompanyShareView: React.FC<CompanyShareViewProps> = ({
 
             {/* Step 2: Payment Method (bKash or Nagad) */}
             <div className="space-y-3">
-              <div className="border-l-4 border-[#18237D] pl-2.5">
+              <div className="border-b border-slate-100 pb-2">
                 <h3 className="font-bold text-sm sm:text-base text-[#1E2235]">
                   {nagadEnabled
                     ? language === 'bn'

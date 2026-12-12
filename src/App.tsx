@@ -106,7 +106,13 @@ export default function App() {
 
   // Modals & Internal Pages
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
-  const [sharePageOpen, setSharePageOpen] = useState(false);
+  const [sharePageOpen, setSharePageOpen] = useState(() => {
+    try {
+      return window.location.hash === '#company-share';
+    } catch {
+      return false;
+    }
+  });
   const [agentPageOpen, setAgentPageOpen] = useState(() => {
     try {
       return window.location.hash === '#agent-dashboard';
@@ -165,6 +171,10 @@ export default function App() {
       if (merged.paymentNumbers.Nagad === '01888-552209') {
         merged.paymentNumbers.Nagad = '';
         merged.nagadEnabled = false;
+      }
+      if (!localStorage.getItem('joya9_share_manual_v2')) {
+        merged.autoApproveShares = false;
+        localStorage.setItem('joya9_share_manual_v2', '1');
       }
       return merged;
     } catch {
@@ -282,6 +292,28 @@ export default function App() {
       // ignore storage errors
     }
   }, [currentAgentId]);
+
+  useEffect(() => {
+    const onStorageSync = (e: StorageEvent) => {
+      if (!e.newValue) return;
+      try {
+        if (e.key === STORAGE_SHARES_KEY) {
+          setCompanyShares(JSON.parse(e.newValue) as CompanySharePurchase[]);
+        } else if (e.key === STORAGE_AGENT_APPS_KEY) {
+          setAgentApplications(JSON.parse(e.newValue) as AgentApplication[]);
+        } else if (e.key === STORAGE_ADMIN_CFG_KEY) {
+          setAdminConfig((prev) => ({
+            ...prev,
+            ...(JSON.parse(e.newValue!) as Partial<PlatformControlConfig>),
+          }));
+        }
+      } catch {
+        // ignore parse errors
+      }
+    };
+    window.addEventListener('storage', onStorageSync);
+    return () => window.removeEventListener('storage', onStorageSync);
+  }, []);
 
   const currentAgent = useMemo(() => {
     if (currentAgentId) {
@@ -402,7 +434,7 @@ export default function App() {
   }, [adminConfig.customGames, adminConfig.disabledGameIds, adminConfig.hotOverrideIds]);
 
   useEffect(() => {
-    const onPopState = () => {
+    const syncFromHash = () => {
       const h = window.location.hash;
       if (h === '#admin') {
         setSelectedGame(null);
@@ -433,8 +465,20 @@ export default function App() {
         setAgentPageOpen(false);
       }
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    const onShortcut = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        openAdminPage();
+      }
+    };
+    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('keydown', onShortcut);
+    return () => {
+      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('keydown', onShortcut);
+    };
   }, [activeCatalog]);
 
   useEffect(() => {
@@ -889,7 +933,18 @@ export default function App() {
         shares={companyShares}
         onShareDecision={(shareId, decision) =>
           setCompanyShares((prev) =>
-            prev.map((s) => (s.id === shareId ? { ...s, status: decision } : s))
+            prev.map((s) =>
+              s.id === shareId
+                ? {
+                    ...s,
+                    status: decision,
+                    approvedAt:
+                      decision === 'approved'
+                        ? new Date().toLocaleDateString()
+                        : s.approvedAt,
+                  }
+                : s
+            )
           )
         }
         onPayShareDividend={(shareId) =>
@@ -1268,8 +1323,41 @@ export default function App() {
           nagadEnabled={adminConfig.nagadEnabled}
           pricePerPercent={adminConfig.sharePricePerPercent}
           monthlyProfitPerPercent={adminConfig.shareMonthlyProfitPerPercent}
+          minWithdraw={adminConfig.minWithdraw}
           autoApproveShares={adminConfig.autoApproveShares}
           onPurchaseShare={(purchase) => setCompanyShares((prev) => [purchase, ...prev])}
+          onWithdrawProfit={(shareId, amount, method, accountPhone) => {
+            const targetShare = companyShares.find((s) => s.id === shareId);
+            setCompanyShares((prev) =>
+              prev.map((s) =>
+                s.id === shareId
+                  ? {
+                      ...s,
+                      dividendWithdrawn: (s.dividendWithdrawn || 0) + amount,
+                    }
+                  : s
+              )
+            );
+            setTransactions((prev) => [
+              {
+                id: `shw-${Date.now()}`,
+                type: 'withdraw',
+                channel: method,
+                amount,
+                bonus: 0,
+                trxId: accountPhone,
+                status: 'pending',
+                username: targetShare?.holderName || 'Shareholder',
+                phone: accountPhone,
+                createdAt: new Date().toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }),
+              },
+              ...prev.slice(0, 49),
+            ]);
+          }}
+          onOpenChat={() => setChatOpenSignal((n) => n + 1)}
           onBack={closeSharePage}
         />
       ) : selectedGame ? (

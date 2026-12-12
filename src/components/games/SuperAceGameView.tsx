@@ -1,40 +1,54 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Bell,
   Briefcase,
   CheckSquare,
   ChevronLeft,
-  ChevronRight,
-  Coins,
   Crown,
   Flame,
   Gift,
-  RotateCw,
+  Mic,
+  Music,
   Settings,
   Sparkles,
   Trophy,
-  Wifi,
+  Volume2,
+  VolumeX,
+  Wallet,
   X,
-  Zap,
 } from 'lucide-react';
 import { GameItem, Language } from '../../types/jaya9';
-import { playArcadeSound } from '../../utils/gameEffects';
-import { SoundToggleButton, WinBurstBanner } from './ArcadeEffects';
 import {
-  CardBackArt,
-  BuyBonusGemSvg,
-  SuperAceCardArt,
-  SuperAceLogoSvg,
-  SuperAceSymbolId,
-} from './SuperAceCardArt';
+  playSuperAceSfx,
+  setSuperAceAudioState,
+  speakSuperAceFemaleCallout,
+  startSuperAceMusic,
+  stopSuperAceMusic,
+  stopSuperAceVoice,
+} from '../../utils/superAceAudio';
 
 interface SuperAceGameViewProps {
   game: GameItem;
   language: Language;
   balance: number;
   onUpdateBalance: (delta: number) => void;
+  onOpenDeposit?: () => void;
   onClose: () => void;
 }
+
+type SuperAceSymbolId =
+  | 'ace'
+  | 'king'
+  | 'queen'
+  | 'jack'
+  | 'spade'
+  | 'heart'
+  | 'diamond'
+  | 'club'
+  | 'joker_small'
+  | 'joker_big'
+  | 'scatter';
 
 interface GridCell {
   uid: number;
@@ -53,11 +67,151 @@ type DrawerPanelId =
   | 'bell'
   | null;
 
-const SKIP_INTRO_KEY = '3xbet_superace_skip_intro';
+const SUPER_ACE_IMAGE = '/assets/aistudio/Screenshot_20261212-095022_0c43604e.png';
+
+// Exact 720x1600 pixel coordinates of each real card tile in the uploaded screenshot
+const CARD_SPRITE_POS: Record<
+  'ace' | 'king' | 'king_golden' | 'queen' | 'jack' | 'spade',
+  { x: number; y: number }
+> = {
+  ace: { x: 14, y: 677 },
+  king_golden: { x: 155, y: 504 },
+  king: { x: 155, y: 677 },
+  queen: { x: 296, y: 677 },
+  jack: { x: 436, y: 677 },
+  spade: { x: 577, y: 677 },
+};
+
+const SPRITE_IMG_W = 720;
+const SPRITE_IMG_H = 1600;
+const CARD_TILE_W = 128;
+const CARD_TILE_H = 147;
+
+function getScreenshotCardStyle(
+  key: 'ace' | 'king' | 'king_golden' | 'queen' | 'jack' | 'spade'
+): React.CSSProperties {
+  const { x, y } = CARD_SPRITE_POS[key];
+  const bgSizeX = (SPRITE_IMG_W / CARD_TILE_W) * 100;
+  const bgSizeY = (SPRITE_IMG_H / CARD_TILE_H) * 100;
+  const bgPosX = (x / (SPRITE_IMG_W - CARD_TILE_W)) * 100;
+  const bgPosY = (y / (SPRITE_IMG_H - CARD_TILE_H)) * 100;
+
+  return {
+    backgroundImage: `url("${SUPER_ACE_IMAGE}")`,
+    backgroundSize: `${bgSizeX.toFixed(3)}% ${bgSizeY.toFixed(3)}%`,
+    backgroundPosition: `${bgPosX.toFixed(3)}% ${bgPosY.toFixed(3)}%`,
+    backgroundRepeat: 'no-repeat',
+  };
+}
+
+const PhotoSlicedCard: React.FC<{
+  symbolId: SuperAceSymbolId;
+  isGolden?: boolean;
+}> = ({ symbolId, isGolden }) => {
+  if (symbolId === 'ace' || symbolId === 'king' || symbolId === 'queen' || symbolId === 'jack' || symbolId === 'spade') {
+    const spriteKey = symbolId === 'king' && isGolden ? 'king_golden' : symbolId;
+    return (
+      <div className="relative w-full h-full" style={getScreenshotCardStyle(spriteKey)}>
+        {isGolden && symbolId !== 'king' && (
+          <div
+            className="absolute inset-0 pointer-events-none border-2 border-[#FDE047] bg-amber-400/35 mix-blend-multiply"
+            aria-hidden="true"
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (symbolId === 'heart' || symbolId === 'diamond' || symbolId === 'club') {
+    const suitChar = symbolId === 'heart' ? '♥' : symbolId === 'diamond' ? '♦' : '♣';
+    const suitColor =
+      symbolId === 'club' ? 'text-[#0F172A]' : symbolId === 'heart' ? 'text-[#DC2626]' : 'text-[#E11D48]';
+    return (
+      <div className="w-full h-full bg-gradient-to-b from-[#F8FAFC] via-[#E8EDF4] to-[#CBD5E1] flex items-center justify-center">
+        <span className={`text-3xl sm:text-4xl leading-none select-none ${suitColor}`}>
+          {suitChar}
+        </span>
+      </div>
+    );
+  }
+
+  if (symbolId === 'joker_small' || symbolId === 'joker_big') {
+    const isBig = symbolId === 'joker_big';
+    return (
+      <div
+        className={`w-full h-full flex flex-col items-center justify-center p-1 relative overflow-hidden ${
+          isBig
+            ? 'bg-gradient-to-b from-[#9333EA] via-[#7E22CE] to-[#4C1D95]'
+            : 'bg-gradient-to-b from-[#EF4444] via-[#B91C1C] to-[#7F1D1D]'
+        }`}
+      >
+        <div
+          className="w-[74%] h-[62%] drop-shadow"
+          style={{
+            backgroundImage: `url("${SUPER_ACE_IMAGE}")`,
+            backgroundSize: `${(720 / 60) * 100}% ${(1600 / 72) * 100}%`,
+            backgroundPosition: `${(560 / (720 - 60)) * 100}% ${(423 / (1600 - 72)) * 100}%`,
+            backgroundRepeat: 'no-repeat',
+          }}
+        />
+        <span className="mt-0.5 px-1.5 py-[1px] rounded bg-gradient-to-b from-yellow-200 to-amber-500 text-[#2B0E02] font-display font-black text-[8px] sm:text-[9px] tracking-tight shadow">
+          {isBig ? 'BIG WILD' : 'WILD'}
+        </span>
+      </div>
+    );
+  }
+
+  // Scatter card matching the exact golden $ coin + red-outlined SCATTER ribbon
+  return (
+    <div className="w-full h-full bg-[#0A323B]/90 flex flex-col items-center justify-center relative overflow-hidden p-0.5">
+      <svg viewBox="0 0 80 86" className="w-[94%] h-[94%] drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+        <defs>
+          <radialGradient id="scCoinGrad" cx="45%" cy="35%" r="60%">
+            <stop offset="0%" stopColor="#FFFBEB" />
+            <stop offset="42%" stopColor="#FACC15" />
+            <stop offset="85%" stopColor="#D97706" />
+            <stop offset="100%" stopColor="#92400E" />
+          </radialGradient>
+        </defs>
+        <circle cx="40" cy="36" r="28" fill="url(#scCoinGrad)" stroke="#FEF08A" strokeWidth="3" />
+        <circle cx="40" cy="36" r="22" fill="#F59E0B" stroke="#B45309" strokeWidth="1.8" />
+        <text
+          x="40"
+          y="46"
+          textAnchor="middle"
+          fill="#FFFBEB"
+          stroke="#B45309"
+          strokeWidth="2.2"
+          paintOrder="stroke"
+          fontFamily="Outfit, sans-serif"
+          fontWeight="900"
+          fontSize="30"
+        >
+          $
+        </text>
+        <text
+          x="40"
+          y="76"
+          textAnchor="middle"
+          fill="#FDE047"
+          stroke="#991B1B"
+          strokeWidth="5"
+          paintOrder="stroke"
+          fontFamily="Outfit, sans-serif"
+          fontWeight="900"
+          fontSize="15.5"
+          letterSpacing="0.4"
+        >
+          SCATTER
+        </text>
+      </svg>
+    </div>
+  );
+};
 
 const BASE_MULTS = [1, 2, 3, 5];
 const FREE_MULTS = [2, 4, 6, 10];
-const BET_LEVELS = [1, 2, 3, 5, 10, 20, 50, 100];
+const BET_LEVELS = [1, 2, 5, 10, 20, 50, 100, 500, 1000];
 
 const REGULAR_POOL: Array<{ id: SuperAceSymbolId; weight: number }> = [
   { id: 'ace', weight: 10 },
@@ -82,29 +236,6 @@ const PAYOUT_TABLE: Record<string, Record<number, number>> = {
 };
 
 const ROYAL_IDS = new Set<SuperAceSymbolId>(['ace', 'king', 'queen', 'jack']);
-
-const INTRO_SLIDES = [
-  {
-    titleEn: 'Getting more combos will lead to higher multiplier.',
-    titleBn: 'বেশি কম্বো পেলে মাল্টিপ্লায়ার ×10 পর্যন্ত বাড়বে!',
-    badge: '×2 → ×4 → ×6 → ×10',
-  },
-  {
-    titleEn: 'Golden Cards on reels 2–4 flip into Wild Jokers after winning!',
-    titleBn: 'মাঝের রিলের গোল্ডেন কার্ড জিতলে ওয়াইল্ড জোকারে বদলে যায়!',
-    badge: 'GOLDEN → JOKER',
-  },
-  {
-    titleEn: 'Big Joker duplicates Wilds across reels for massive 1024-Way wins!',
-    titleBn: 'বিগ জোকার বোর্ডে অতিরিক্ত ওয়াইল্ড ছড়িয়ে বড় জয় এনে দেয়!',
-    badge: '1024 WAYS',
-  },
-  {
-    titleEn: '3 Scatter symbols unlock 10 Free Games with ×2 ×4 ×6 ×10!',
-    titleBn: '৩টি স্ক্যাটারে ফ্রি গেম এবং দ্বিগুণ মাল্টিপ্লায়ার ×10!',
-    badge: 'FREE GAME',
-  },
-];
 
 let uidCounter = 1;
 const nextUid = () => uidCounter++;
@@ -199,24 +330,36 @@ function evaluateWays(
   return { winAmount: totalWin, winningCoords };
 }
 
+function formatBalance3(val: number): string {
+  return val.toLocaleString('en-US', {
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
+  });
+}
+
 export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   language,
   balance,
   onUpdateBalance,
+  onOpenDeposit,
   onClose,
 }) => {
-  const [showIntro, setShowIntro] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(SKIP_INTRO_KEY) !== '1';
-    } catch {
-      return true;
-    }
-  });
-  const [dontShowAgain, setDontShowAgain] = useState(false);
-  const [introSlide, setIntroSlide] = useState(0);
-
+  const [hasSpun, setHasSpun] = useState(false);
   const [grid, setGrid] = useState<GridCell[][]>(createShowcaseGrid);
-  const [betIdx, setBetIdx] = useState(1); // default Bet 2 matching Screenshot 2 & 3
+  const [spinningCols, setSpinningCols] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+
+  const [betIdx, setBetIdx] = useState<number>(() => {
+    if (balance === 0 || balance >= 1000) return BET_LEVELS.length - 1;
+    if (balance >= 50) return 4;
+    if (balance >= 10) return 2;
+    return 0;
+  });
   const [showBetMenu, setShowBetMenu] = useState(false);
 
   const [comboIdx, setComboIdx] = useState(0);
@@ -227,16 +370,25 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   const [autoplay, setAutoplay] = useState(false);
 
   const [roundWin, setRoundWin] = useState(0);
-  const [statusTip, setStatusTip] = useState('Up to 10x puzzle multiplier reward');
-  const [muted, setMuted] = useState(false);
+  const [activeComboBanner, setActiveComboBanner] = useState<{
+    comboStep: number;
+    amount: number;
+    tierLabel?: string;
+  } | null>(null);
+  const [animatedWin, setAnimatedWin] = useState(0);
+  const [liveTip, setLiveTip] = useState<string | null>(null);
 
-  // Side drawer & sub-modals
+  const [musicOn, setMusicOn] = useState(true);
+  const [sfxOn, setSfxOn] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [audioStarted, setAudioStarted] = useState(false);
+
+  const [topMenuOpen, setTopMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [activePanel, setActivePanel] = useState<DrawerPanelId>(null);
   const [showBuyBonus, setShowBuyBonus] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
-  // Player stats & missions
   const [spinCount, setSpinCount] = useState(0);
   const [comboHits, setComboHits] = useState(0);
   const [missionClaimed, setMissionClaimed] = useState(false);
@@ -249,16 +401,79 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   const autoplayRef = useRef(autoplay);
   const freeSpinsRef = useRef(freeSpinsLeft);
   const turboRef = useRef(turbo);
-  const mutedRef = useRef(muted);
+  const animatedWinRef = useRef(0);
   balanceRef.current = balance;
   autoplayRef.current = autoplay;
   freeSpinsRef.current = freeSpinsLeft;
   turboRef.current = turbo;
-  mutedRef.current = muted;
+
+  const ensureMusicStarted = useCallback(() => {
+    if (!audioStarted) {
+      setAudioStarted(true);
+    }
+    setSuperAceAudioState(!musicOn, !sfxOn, !voiceOn);
+    if (musicOn) {
+      startSuperAceMusic();
+    }
+  }, [audioStarted, musicOn, sfxOn, voiceOn]);
 
   useEffect(() => {
+    setSuperAceAudioState(!musicOn, !sfxOn, !voiceOn);
+    if (audioStarted) {
+      if (musicOn) startSuperAceMusic();
+      else stopSuperAceMusic();
+    }
+  }, [musicOn, sfxOn, voiceOn, audioStarted]);
+
+  // Smooth cash-register coin roll-up for the giant golden center number
+  useEffect(() => {
+    const target = activeComboBanner?.amount ?? 0;
+    if (target <= 0) {
+      animatedWinRef.current = 0;
+      setAnimatedWin(0);
+      return;
+    }
+    const startVal = animatedWinRef.current;
+    if (target <= startVal) {
+      animatedWinRef.current = target;
+      setAnimatedWin(target);
+      return;
+    }
+
+    const duration = 420;
+    const startTime = performance.now();
+    let tickStep = 0;
+    let rafId = 0;
+
+    const stepFrame = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = startVal + (target - startVal) * eased;
+      animatedWinRef.current = current;
+      setAnimatedWin(Math.round(current * 100) / 100);
+
+      if (progress < 1) {
+        if (Math.floor(progress * 6) > tickStep) {
+          tickStep = Math.floor(progress * 6);
+          playSuperAceSfx('coinTick', tickStep);
+        }
+        rafId = window.requestAnimationFrame(stepFrame);
+      } else {
+        animatedWinRef.current = target;
+        setAnimatedWin(target);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(stepFrame);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeComboBanner?.amount]);
+
+  useEffect(() => {
+    unmountedRef.current = false;
     return () => {
       unmountedRef.current = true;
+      stopSuperAceMusic();
+      stopSuperAceVoice();
     };
   }, []);
 
@@ -270,46 +485,55 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   const waitMs = (ms: number) =>
     new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
-  const handleContinueIntro = () => {
-    playArcadeSound('chip', muted);
-    if (dontShowAgain) {
-      try {
-        localStorage.setItem(SKIP_INTRO_KEY, '1');
-      } catch {
-        // ignore storage errors
-      }
-    }
-    setShowIntro(false);
-  };
-
   const runSpinCycle = async (isBuyBonus = false) => {
     if (spinning || cascading) return;
+    ensureMusicStarted();
 
     const isFree = !isBuyBonus && freeSpinsRef.current > 0;
     const cost = isBuyBonus ? buyBonusCost : isFree ? 0 : bet;
 
     if (!isFree && balanceRef.current < cost) {
       setAutoplay(false);
-      setStatusTip(language === 'bn' ? 'পর্যাপ্ত ব্যালেন্স নেই!' : 'Insufficient balance!');
+      setLiveTip(
+        language === 'bn'
+          ? 'পর্যাপ্ত ব্যালেন্স নেই! Bet কমিয়ে অথবা ডিপোজিট করে খেলুন'
+          : 'Insufficient balance! Lower Bet or Deposit'
+      );
       return;
     }
 
+    setHasSpun(true);
     setShowBetMenu(false);
     setShowBuyBonus(false);
+    setTopMenuOpen(false);
+    setLiveTip(null);
     if (cost > 0) onUpdateBalance(-cost);
     if (isFree) setFreeSpinsLeft((s) => Math.max(0, s - 1));
 
     setSpinning(true);
+    setSpinningCols([true, true, true, true, true]);
     setRoundWin(0);
+    setActiveComboBanner(null);
     setComboIdx(0);
     setSpinCount((n) => n + 1);
-    playArcadeSound('spin', mutedRef.current);
-
-    await waitMs(turboRef.current ? 190 : 380);
-    if (unmountedRef.current) return;
+    playSuperAceSfx('spin');
 
     let currentGrid = createRandomGrid(isBuyBonus);
+    await waitMs(turboRef.current ? 120 : 220);
+    if (unmountedRef.current) return;
+
     setGrid(currentGrid);
+
+    // Staggered 5-reel column stop animation
+    const colDelay = turboRef.current ? 45 : 85;
+    for (let c = 0; c < 5; c++) {
+      await waitMs(colDelay);
+      if (unmountedRef.current) return;
+      const colHasScatter = currentGrid.some((row) => row[c].symbolId === 'scatter');
+      playSuperAceSfx(colHasScatter ? 'scatterLand' : 'reelStop', c);
+      setSpinningCols((prev) => prev.map((val, idx) => (idx <= c ? false : val)));
+    }
+
     setSpinning(false);
     setCascading(true);
 
@@ -317,14 +541,12 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
     let step = 0;
     let accumulatedWin = 0;
 
-    // Cascading win loop
     while (!unmountedRef.current) {
       const currentMult = multPool[Math.min(step, 3)];
       const { winAmount, winningCoords } = evaluateWays(currentGrid, bet, currentMult);
 
       if (winningCoords.size === 0) break;
 
-      // Mark winning cards visibly
       const markedGrid = currentGrid.map((row, r) =>
         row.map((cell, c) =>
           winningCoords.has(`${r}-${c}`) ? { ...cell, isWinning: true } : cell
@@ -337,18 +559,59 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
       setRoundWin(accumulatedWin);
       onUpdateBalance(winAmount);
       setComboHits((h) => h + 1);
-      playArcadeSound(winAmount >= bet * 6 ? 'bigwin' : 'win', mutedRef.current);
-      setStatusTip(
+
+      const isBigHit = accumulatedWin >= bet * 5 || winAmount >= bet * 4;
+      const tierLabel =
+        accumulatedWin >= bet * 15
+          ? 'SUPER WIN!'
+          : accumulatedWin >= bet * 8
+          ? 'MEGA WIN!'
+          : accumulatedWin >= bet * 4
+          ? 'BIG WIN!'
+          : undefined;
+
+      setActiveComboBanner({
+        comboStep: step + 1,
+        amount: accumulatedWin,
+        tierLabel,
+      });
+
+      playSuperAceSfx('lightningStrike');
+      playSuperAceSfx(isBigHit ? 'bigWin' : 'cascadeWin', step);
+
+      // Expressive female enthusiastic casino callout
+      const spokenWin = Number.isInteger(accumulatedWin)
+        ? String(accumulatedWin)
+        : accumulatedWin.toFixed(0);
+      if (tierLabel) {
+        const hypeWord =
+          tierLabel === 'SUPER WIN!'
+            ? 'Jackpot!'
+            : tierLabel === 'MEGA WIN!'
+            ? 'Incredible!'
+            : 'Congratulations!';
+        speakSuperAceFemaleCallout(`${tierLabel.replace('!', '')}! ${spokenWin}! ${hypeWord}`);
+      } else if (step === 0) {
+        speakSuperAceFemaleCallout(`Yes! Combo 1! ${spokenWin}!`);
+      } else if (step === 1) {
+        speakSuperAceFemaleCallout(`Awesome! Combo 2! ${spokenWin}!`);
+      } else if (step === 2) {
+        speakSuperAceFemaleCallout(`Fantastic! Combo 3! ${spokenWin}!`);
+      } else {
+        speakSuperAceFemaleCallout(`Unbelievable! Combo ${step + 1}! ${spokenWin}!`);
+      }
+
+      setLiveTip(
         language === 'bn'
-          ? `কম্বো ×${currentMult} জয়! +৳${winAmount.toFixed(2)}`
-          : `Combo ×${currentMult} Win! +৳${winAmount.toFixed(2)}`
+          ? `কম্বো ${step + 1} (×${currentMult}) জয়! +৳${winAmount.toFixed(2)}`
+          : `Combo ${step + 1} (×${currentMult}) Win! +${winAmount.toFixed(2)}`
       );
 
-      await waitMs(turboRef.current ? 260 : 520);
+      await waitMs(turboRef.current ? 420 : isBigHit ? 1050 : 780);
       if (unmountedRef.current) return;
 
-      // Golden Card -> Wild Joker transformation + collapse & refill
       const nextGrid: GridCell[][] = Array.from({ length: 4 }, () => []);
+      let spawnedJoker = false;
       let spawnedBigJoker = false;
 
       for (let c = 0; c < 5; c++) {
@@ -357,6 +620,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
           const cell = markedGrid[r][c];
           if (winningCoords.has(`${r}-${c}`)) {
             if (cell.isGolden) {
+              spawnedJoker = true;
               const isBig = Math.random() < 0.25;
               if (isBig) spawnedBigJoker = true;
               survivingCol.push({
@@ -373,13 +637,15 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         while (survivingCol.length < 4) {
           survivingCol.push(pickWeightedSymbol(c, false));
         }
-        // survivingCol[0] is bottom row (row 3)
         for (let r = 0; r < 4; r++) {
           nextGrid[3 - r][c] = survivingCol[r];
         }
       }
 
-      // Big Joker duplicates 1–2 small jokers on middle reels
+      if (spawnedJoker) {
+        playSuperAceSfx('goldenFlip');
+      }
+
       if (spawnedBigJoker) {
         const rRand = Math.floor(Math.random() * 4);
         const cRand = 1 + Math.floor(Math.random() * 3);
@@ -407,36 +673,50 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         { id: Date.now(), amount: accumulatedWin, mult: finalMult },
         ...prev.slice(0, 9),
       ]);
+      if (accumulatedWin >= bet * 4) {
+        playSuperAceSfx('coinShower');
+        const bigLabel =
+          accumulatedWin >= bet * 15
+            ? 'SUPER WIN!'
+            : accumulatedWin >= bet * 8
+            ? 'MEGA WIN!'
+            : 'BIG WIN!';
+        setActiveComboBanner({
+          comboStep: Math.max(1, step),
+          amount: accumulatedWin,
+          tierLabel: bigLabel,
+        });
+      }
     }
 
-    // Check Scatters (3+ Scatters trigger 10 Free Games)
     const scatterCount = currentGrid.flat().filter((c) => c.symbolId === 'scatter').length;
     if (scatterCount >= 3 || isBuyBonus) {
       const bonusSpins = isBuyBonus || freeSpinsRef.current === 0 ? 10 : 5;
       setFreeSpinsLeft((s) => s + bonusSpins);
-      playArcadeSound('bigwin', mutedRef.current);
-      setStatusTip(
+      playSuperAceSfx('freeSpinTrigger');
+      speakSuperAceFemaleCallout(`Free game! ${bonusSpins} free spins!`);
+      setLiveTip(
         language === 'bn'
-          ? `ফ্রি গেম চালু! ${bonusSpins} ফ্রি স্পিন (×2 থেকে ×10)!`
+          ? `ফ্রি গেম চালু! +${bonusSpins} স্পিন (×2 থেকে ×10)!`
           : `FREE GAME! +${bonusSpins} Free Spins (×2 to ×10)!`
       );
     } else if (accumulatedWin === 0) {
-      setStatusTip('Up to 10x puzzle multiplier reward');
+      setLiveTip(null);
+      setActiveComboBanner(null);
     }
 
     setCascading(false);
 
     if (autoplayRef.current && !unmountedRef.current) {
-      await waitMs(turboRef.current ? 220 : 480);
+      await waitMs(turboRef.current ? 260 : 620);
       if (autoplayRef.current && !unmountedRef.current) {
         void runSpinCycle(false);
       }
     }
   };
 
-  // Trigger autoplay automatically when turned on while idle
   useEffect(() => {
-    if (autoplay && !spinning && !cascading && !showIntro) {
+    if (autoplay && !spinning && !cascading) {
       const t = window.setTimeout(() => {
         if (autoplayRef.current) {
           void runSpinCycle(false);
@@ -446,226 +726,590 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
     }
   }, [autoplay]);
 
-  // ---------------------------------------------------------------------------
-  // INTRO SPLASH SCREEN (Matches Screenshot 1)
-  // ---------------------------------------------------------------------------
-  if (showIntro) {
-    const activeSlide = INTRO_SLIDES[introSlide];
-    return (
-      <div className="w-full max-w-md rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(163,230,53,0.45)] border-2 border-lime-300/70 relative flex flex-col bg-[radial-gradient(circle_at_50%_45%,#D9F99D_0%,#84CC16_38%,#3F6212_85%,#1A2E05_100%)] text-white">
-        {/* Sunburst Radial Beams */}
+  const isCelebrating = Boolean(activeComboBanner && activeComboBanner.amount > 0);
+  const isMajorCelebration = Boolean(
+    activeComboBanner && (activeComboBanner.tierLabel || activeComboBanner.comboStep >= 2)
+  );
+
+  return (
+    <div
+      onPointerDown={ensureMusicStarted}
+      className={`w-full max-w-[430px] mx-auto relative overflow-hidden sm:rounded-2xl sm:border bg-[#121024] select-none aspect-[45/88] transition-all duration-300 ${
+        isCelebrating
+          ? 'sm:border-yellow-300 shadow-[0_0_65px_rgba(250,204,21,0.75)]'
+          : freeSpinsLeft > 0
+          ? 'sm:border-emerald-400 shadow-[0_0_55px_rgba(16,185,129,0.55)]'
+          : 'sm:border-amber-500/35 shadow-[0_0_50px_rgba(0,0,0,0.9)]'
+      }`}
+    >
+      {/* Direct Uploaded Screenshot Image Canvas (cropped cleanly to y=56..1464) */}
+      <img
+        src={SUPER_ACE_IMAGE}
+        alt="JILI Super Ace"
+        draggable={false}
+        className="absolute left-0 w-full max-w-none pointer-events-none select-none"
+        style={{
+          height: '113.63636%',
+          top: '-3.97727%',
+        }}
+      />
+
+      {/* Dynamic Cabinet Rim Lighting Overlay during Wins / Free Games */}
+      {(isCelebrating || freeSpinsLeft > 0) && (
         <div
-          className="absolute inset-0 pointer-events-none opacity-35"
-          style={{
-            background:
-              'repeating-conic-gradient(from 0deg at 50% 45%, rgba(254,240,138,0.28) 0deg 10deg, transparent 10deg 22deg)',
-          }}
+          className={`absolute inset-0 z-10 pointer-events-none transition-opacity duration-300 ${
+            isCelebrating
+              ? 'shadow-[inset_0_0_42px_rgba(250,204,21,0.65)]'
+              : 'shadow-[inset_0_0_32px_rgba(16,185,129,0.55)]'
+          }`}
           aria-hidden="true"
         />
+      )}
 
-        {/* Floating Golden Coins */}
-        <span
-          className="absolute top-3 left-3 w-11 h-11 rounded-full bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-600 border-2 border-yellow-100 shadow-lg flex items-center justify-center font-display font-black text-amber-900 text-xl -rotate-12 pointer-events-none"
-          aria-hidden="true"
-        >
-          $
-        </span>
-        <span
-          className="absolute top-10 right-2 w-12 h-12 rounded-full bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-600 border-2 border-yellow-100 shadow-lg flex items-center justify-center font-display font-black text-amber-900 text-2xl rotate-12 pointer-events-none"
-          aria-hidden="true"
-        >
-          $
-        </span>
-        <span
-          className="absolute bottom-24 right-4 w-11 h-11 rounded-full bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-600 border-2 border-yellow-100 shadow-lg flex items-center justify-center font-display font-black text-amber-900 text-xl -rotate-12 pointer-events-none"
-          aria-hidden="true"
-        >
-          $
-        </span>
-
-        {/* Top Close */}
+      {/* Discreet Top-Left Lobby Exit + Sound Toggle */}
+      <div className="absolute top-[1.2%] left-[2.2%] z-30 flex items-center gap-1.5">
         <button
           type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-2.5 right-2.5 z-20 w-8 h-8 rounded-lg bg-black/40 hover:bg-black/60 flex items-center justify-center text-white"
+          onClick={() => {
+            stopSuperAceMusic();
+            stopSuperAceVoice();
+            onClose();
+          }}
+          aria-label="Back to Lobby"
+          title={language === 'bn' ? 'লবিতে ফিরুন' : 'Back to Lobby'}
+          className="w-7 h-7 rounded-lg bg-black/45 hover:bg-black/75 border border-white/15 flex items-center justify-center text-white/85 hover:text-white transition-colors"
         >
-          <X className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5" />
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            const nextAudio = !musicOn;
+            setMusicOn(nextAudio);
+            setSfxOn(nextAudio);
+            setVoiceOn(nextAudio);
+          }}
+          aria-label={musicOn ? 'Mute Sound' : 'Unmute Sound'}
+          className="w-7 h-7 rounded-lg bg-black/45 hover:bg-black/75 border border-white/15 flex items-center justify-center text-amber-200 transition-colors"
+        >
+          {musicOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+        </button>
+        {freeSpinsLeft > 0 && (
+          <span className="px-2 py-0.5 rounded bg-emerald-600 border border-emerald-300 text-[10px] font-display font-bold text-white animate-pulse shadow">
+            FREE {freeSpinsLeft}
+          </span>
+        )}
+      </div>
 
-        {/* Intro Body */}
-        <div className="relative z-10 px-4 pt-5 pb-4 flex flex-col items-center justify-between flex-1 overflow-y-auto">
-          <div className="text-center space-y-1.5">
-            <SuperAceLogoSvg className="h-10 mx-auto" />
-            <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-white/95 drop-shadow">
-              <span>Volatility:</span>
-              <span className="tracking-tight text-sm" aria-label="Volatility 2 out of 5">
-                🌶️🌶️<span className="opacity-35 grayscale">🌶️🌶️🌶️</span>
-              </span>
-            </div>
+      {/* Top-Center ▼ Pull-Down Tab Hitbox */}
+      <button
+        type="button"
+        onClick={() => {
+          playSuperAceSfx('button');
+          setTopMenuOpen((o) => !o);
+        }}
+        aria-label="Quick Menu"
+        className="absolute top-0 left-[43%] w-[14%] h-[3.6%] z-30 cursor-pointer"
+      />
+
+      {/* Quick Pull-Down Drawer when ▼ tab is clicked */}
+      {topMenuOpen && (
+        <div className="absolute top-[4%] left-1/2 -translate-x-1/2 z-40 w-[276px] rounded-xl bg-[#191632]/95 border border-amber-400/55 p-2.5 shadow-2xl flex flex-col gap-1.5 text-xs">
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setMusicOn((v) => !v)}
+              className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 font-bold text-[11px] ${
+                musicOn ? 'bg-emerald-600/85 text-white' : 'bg-white/10 text-slate-300'
+              }`}
+            >
+              <Music className="w-3.5 h-3.5" />
+              <span>BGM</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSfxOn((v) => !v)}
+              className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 font-bold text-[11px] ${
+                sfxOn ? 'bg-amber-500/85 text-[#1F0F03]' : 'bg-white/10 text-slate-300'
+              }`}
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span>SFX</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setVoiceOn((v) => !v)}
+              className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 font-bold text-[11px] ${
+                voiceOn ? 'bg-pink-500/85 text-white' : 'bg-white/10 text-slate-300'
+              }`}
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>Voice</span>
+            </button>
           </div>
-
-          {/* Feature Carousel */}
-          <div className="w-full my-3 flex items-center justify-between gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
+            {onOpenDeposit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTopMenuOpen(false);
+                  onOpenDeposit();
+                }}
+                className="py-1.5 px-2 rounded-lg bg-[#ED6E0A] text-white font-bold flex items-center justify-center gap-1"
+              >
+                <Wallet className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'আমানত' : 'Deposit'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
-                playArcadeSound('chip', muted);
-                setIntroSlide((s) => (s - 1 + INTRO_SLIDES.length) % INTRO_SLIDES.length);
+                stopSuperAceMusic();
+                stopSuperAceVoice();
+                onClose();
               }}
-              aria-label="Previous slide"
-              className="w-8 h-12 flex items-center justify-center text-yellow-200 hover:text-white shrink-0"
+              className={`py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center gap-1 ${
+                onOpenDeposit ? '' : 'col-span-2'
+              }`}
             >
-              <ChevronLeft className="w-6 h-6" />
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{language === 'bn' ? 'লবি' : 'Exit Game'}</span>
             </button>
+          </div>
+        </div>
+      )}
 
-            <div className="flex-1 flex flex-col items-center">
-              <div className="relative w-full max-w-[238px] rounded-lg border-2 border-teal-900 bg-[#0A313A] p-1.5 shadow-[0_10px_24px_rgba(0,0,0,0.45)]">
-                <div className="grid grid-cols-5 gap-1">
-                  {createShowcaseGrid()
-                    .slice(0, 3)
-                    .map((row, r) =>
-                      row.map((cell, c) => (
+      {/* Top-Right BUY BONUS Ruby Hitbox */}
+      <button
+        type="button"
+        onClick={() => {
+          playSuperAceSfx('button');
+          setShowBuyBonus(true);
+        }}
+        disabled={spinning || cascading}
+        aria-label="Buy Bonus"
+        className="absolute top-[1.2%] right-[1.2%] w-[18%] h-[7.8%] z-30 cursor-pointer disabled:opacity-60"
+      />
+
+      {/* Left JILI Vertical Tab Hitbox */}
+      {!drawerOpen && (
+        <button
+          type="button"
+          onClick={() => {
+            playSuperAceSfx('button');
+            setDrawerOpen(true);
+          }}
+          aria-label="Open JILI Menu"
+          className="absolute top-[10.2%] left-0 w-[8%] h-[9.5%] z-30 cursor-pointer"
+        />
+      )}
+
+      {/* Dynamic Multiplier Overlay when cascade shifts above x1 or Free Game starts */}
+      {(comboIdx > 0 || freeSpinsLeft > 0) && (
+        <div
+          className={`absolute top-[21.8%] left-[19%] w-[62%] h-[4.4%] z-20 rounded-full px-4 flex items-center justify-between shadow-lg ${
+            freeSpinsLeft > 0
+              ? 'bg-gradient-to-b from-[#FDE047] via-[#F59E0B] to-[#B45309]'
+              : 'bg-gradient-to-b from-[#F5CF6B] via-[#D49F34] to-[#9E6E16]'
+          }`}
+        >
+          {activeMults.map((m, idx) => {
+            const isActive = idx === comboIdx;
+            return (
+              <span
+                key={m}
+                className={`font-display font-black text-base sm:text-lg leading-none tabular-nums transition-transform ${
+                  isActive ? 'scale-125 text-[#FFF9C4]' : 'text-[#1E0F03]'
+                }`}
+                style={
+                  isActive
+                    ? { textShadow: '0 0 6px #DC2626, 0 0 10px #EA580C' }
+                    : undefined
+                }
+              >
+                ×{m}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Live Tip Banner Override when Spinning/Winning/Insufficient Balance */}
+      {liveTip && (
+        <div className="absolute top-[29.7%] inset-x-0 z-20 bg-[#1B1F27]/95 py-[2px] px-3 pr-14">
+          <p className="text-center text-[11px] font-semibold text-amber-200 truncate">
+            {liveTip}
+          </p>
+        </div>
+      )}
+
+      {/* Playable 5x4 Photo-Sliced Card Grid + Lighting + Coin Rain + COMBO Win Display */}
+      {hasSpun && (
+        <div
+          className="absolute z-20 overflow-visible"
+          style={{
+            top: '31.818%',
+            left: '1.944%',
+            width: '95.972%',
+            height: '47.372%',
+            background: 'linear-gradient(180deg, #134C58 0%, #0E424D 50%, #09303A 100%)',
+          }}
+        >
+          {(() => {
+            const anyWinningCell = grid.some((row) => row.some((c) => c.isWinning));
+            const shownWinValue = animatedWin > 0 ? animatedWin : activeComboBanner?.amount ?? 0;
+            const formattedGiantWin = Number.isInteger(shownWinValue)
+              ? String(shownWinValue)
+              : shownWinValue.toFixed(0);
+
+            return (
+              <>
+                <div
+                  className="grid grid-cols-5 grid-rows-4 w-full h-full"
+                  style={{
+                    columnGap: '2.02%',
+                    rowGap: '3.9%',
+                  }}
+                >
+                  {grid.map((row, rIdx) =>
+                    row.map((cell, cIdx) => {
+                      const isGolden = cell.isGolden;
+                      const isWin = Boolean(cell.isWinning);
+                      const isWild =
+                        cell.symbolId === 'joker_small' || cell.symbolId === 'joker_big';
+                      const colSpinning = spinningCols[cIdx];
+
+                      return (
                         <div
-                          key={`${r}-${c}`}
-                          className={`aspect-[3/4] rounded bg-white border ${
-                            r === 0 && c === 1
-                              ? 'border-amber-400 bg-amber-100'
-                              : 'border-slate-300'
-                          } overflow-hidden`}
+                          key={`${rIdx}-${cIdx}-${cell.uid}`}
+                          className={`w-full h-full rounded-[3px] relative overflow-hidden shadow-sm transition-all duration-150 ${
+                            colSpinning ? 'translate-y-1 opacity-75 scale-95 blur-[0.5px]' : ''
+                          } ${cell.justTransformed ? 'animate-sa-card-flip' : ''} ${
+                            isWin
+                              ? 'z-10 ring-2 ring-yellow-200 brightness-115 scale-[1.04] shadow-[0_0_24px_rgba(255,255,255,0.95),0_0_32px_rgba(250,204,21,0.9)]'
+                              : anyWinningCell
+                              ? 'brightness-[0.32] saturate-[0.75]'
+                              : isWild
+                              ? 'ring-2 ring-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.9)]'
+                              : ''
+                          }`}
                         >
-                          {r === 1 && c === 1 ? (
-                            <CardBackArt />
-                          ) : r === 2 && c === 4 ? (
-                            <CardBackArt />
-                          ) : (
-                            <SuperAceCardArt symbolId={cell.symbolId} isGolden={r === 0 && c === 1} />
+                          {(isGolden || isWin || cell.justTransformed) && (
+                            <div
+                              className="absolute inset-0 z-10 w-1/3 bg-gradient-to-r from-transparent via-white/65 to-transparent animate-jaya-shimmer pointer-events-none"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <PhotoSlicedCard symbolId={cell.symbolId} isGolden={isGolden} />
+
+                          {/* Electric Golden Lightning Arc + Star Sparkle Burst on Winning Cards */}
+                          {isWin && (
+                            <>
+                              <svg
+                                viewBox="0 0 60 72"
+                                className="absolute inset-0 w-full h-full z-20 pointer-events-none animate-sa-lightning"
+                                aria-hidden="true"
+                              >
+                                <polyline
+                                  points="44,4 22,34 36,36 14,68"
+                                  fill="none"
+                                  stroke="#FEF08A"
+                                  strokeWidth="2.8"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                                <polyline
+                                  points="44,4 22,34 36,36 14,68"
+                                  fill="none"
+                                  stroke="#FFFFFF"
+                                  strokeWidth="1.2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                              <span
+                                className="absolute top-1 right-1 z-20 text-yellow-200 text-xs leading-none animate-sa-sparkle pointer-events-none drop-shadow-[0_0_6px_#fff]"
+                                aria-hidden="true"
+                              >
+                                ✦
+                              </span>
+                              <span
+                                className="absolute bottom-1 left-1 z-20 text-amber-200 text-xs leading-none animate-sa-sparkle pointer-events-none drop-shadow-[0_0_6px_#fff]"
+                                style={{ animationDelay: '0.28s' }}
+                                aria-hidden="true"
+                              >
+                                ✦
+                              </span>
+                            </>
                           )}
                         </div>
-                      ))
-                    )}
+                      );
+                    })
+                  )}
                 </div>
 
-                {/* Combo Multiplier Callouts matching Screenshot 1 */}
-                {introSlide === 0 ? (
-                  <div className="pointer-events-none">
-                    <span className="absolute bottom-2 left-2 font-display font-black text-xl text-yellow-300 drop-shadow-[0_2px_2px_#B91C1C]">
-                      ×2
-                    </span>
-                    <span className="absolute bottom-2 left-14 font-display font-black text-xl text-yellow-300 drop-shadow-[0_2px_2px_#B91C1C]">
-                      ×4
-                    </span>
-                    <span className="absolute top-12 right-12 font-display font-black text-2xl text-yellow-300 drop-shadow-[0_2px_2px_#B91C1C]">
-                      ×6
-                    </span>
-                    <span className="absolute top-2 right-2 font-display font-black text-3xl text-yellow-300 drop-shadow-[0_3px_3px_#B91C1C]">
-                      ×10
-                    </span>
+                {/* Falling Gold Coin Fountain on Big/Combo Wins */}
+                {isMajorCelebration && (
+                  <div
+                    className="absolute -inset-x-2 -top-10 bottom-0 z-20 overflow-hidden pointer-events-none"
+                    aria-hidden="true"
+                  >
+                    {[
+                      { left: '8%', delay: '0s', dur: '1.3s' },
+                      { left: '19%', delay: '0.22s', dur: '1.45s' },
+                      { left: '31%', delay: '0.08s', dur: '1.25s' },
+                      { left: '44%', delay: '0.35s', dur: '1.5s' },
+                      { left: '58%', delay: '0.12s', dur: '1.32s' },
+                      { left: '70%', delay: '0.4s', dur: '1.42s' },
+                      { left: '83%', delay: '0.18s', dur: '1.28s' },
+                      { left: '92%', delay: '0.5s', dur: '1.38s' },
+                      { left: '14%', delay: '0.68s', dur: '1.4s' },
+                      { left: '37%', delay: '0.78s', dur: '1.35s' },
+                      { left: '64%', delay: '0.6s', dur: '1.48s' },
+                      { left: '77%', delay: '0.85s', dur: '1.3s' },
+                    ].map((coin, i) => (
+                      <span
+                        key={i}
+                        className="absolute top-0 w-6 h-6 rounded-full bg-gradient-to-br from-[#FFFBEB] via-[#FACC15] to-[#B45309] border border-yellow-100 shadow-[0_0_10px_rgba(250,204,21,0.9)] flex items-center justify-center font-display font-black text-[11px] text-[#78350F] animate-sa-coin-rain"
+                        style={{
+                          left: coin.left,
+                          animationDelay: coin.delay,
+                          animationDuration: coin.dur,
+                        }}
+                      >
+                        $
+                      </span>
+                    ))}
                   </div>
-                ) : (
-                  <div className="mt-1.5 text-center">
-                    <span className="inline-block px-2.5 py-0.5 rounded bg-gradient-to-r from-amber-400 to-orange-500 text-[#1F0F03] font-display font-black text-xs shadow">
-                      {activeSlide.badge}
+                )}
+
+                {/* Exact Top-Center "COMBO 1" Banner */}
+                {activeComboBanner && (
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 pointer-events-none whitespace-nowrap">
+                    <span
+                      className="font-serif italic font-black text-xl sm:text-2xl tracking-wider text-white"
+                      style={{
+                        textShadow: '0 2px 6px rgba(0,0,0,0.95), 0 0 12px rgba(250,204,21,0.6)',
+                      }}
+                    >
+                      COMBO
+                    </span>
+                    <span
+                      className="font-display font-black text-2xl sm:text-3xl text-[#FACC15]"
+                      style={{
+                        textShadow:
+                          '0 0 14px #EA580C, 0 0 26px #F59E0B, 0 2px 3px #451A03',
+                      }}
+                    >
+                      {activeComboBanner.comboStep}
                     </span>
                   </div>
                 )}
-              </div>
 
-              <p className="mt-2.5 text-center text-xs sm:text-sm font-semibold text-white drop-shadow max-w-[260px] leading-snug">
-                {language === 'bn' ? activeSlide.titleBn : activeSlide.titleEn}
-              </p>
+                {/* Center Rotating Sunburst Spotlight + Giant Golden Win Number ("480") */}
+                {activeComboBanner && activeComboBanner.amount > 0 && (
+                  <div className="absolute inset-0 z-30 flex flex-col items-center justify-center pointer-events-none animate-jaya-win-pop">
+                    {/* Rotating Golden Radial Sunburst Behind Win Number */}
+                    <div
+                      className="absolute w-64 h-64 sm:w-72 sm:h-72 rounded-full opacity-65 animate-sa-sunburst pointer-events-none"
+                      style={{
+                        background:
+                          'repeating-conic-gradient(from 0deg, rgba(253,224,71,0.34) 0deg 10deg, transparent 10deg 24deg)',
+                        maskImage: 'radial-gradient(circle, black 25%, transparent 72%)',
+                        WebkitMaskImage: 'radial-gradient(circle, black 25%, transparent 72%)',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <div
+                      className="absolute w-44 h-44 rounded-full bg-amber-400/25 blur-2xl pointer-events-none"
+                      aria-hidden="true"
+                    />
 
-              {/* Pagination Dots */}
-              <div className="flex items-center gap-1.5 mt-2">
-                {INTRO_SLIDES.map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setIntroSlide(idx)}
-                    aria-label={`Slide ${idx + 1}`}
-                    className={`w-2 h-2 rounded-full transition-colors ${
-                      introSlide === idx ? 'bg-lime-200 scale-110' : 'bg-white/35'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
+                    {activeComboBanner.tierLabel && (
+                      <span className="relative z-10 mb-0.5 px-3.5 py-0.5 rounded-full bg-gradient-to-r from-red-700 via-amber-500 to-red-700 border-2 border-yellow-200 font-display font-black text-xs sm:text-sm tracking-widest text-yellow-50 shadow-[0_0_22px_rgba(250,204,21,0.95)]">
+                        {activeComboBanner.tierLabel}
+                      </span>
+                    )}
 
+                    <svg
+                      viewBox="0 0 320 110"
+                      className="relative z-10 w-[84%] max-w-[300px] drop-shadow-[0_6px_18px_rgba(0,0,0,0.95)]"
+                      aria-label={`Win ${formattedGiantWin}`}
+                    >
+                      <defs>
+                        <linearGradient id="saWinNumGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stopColor="#FFFDE7" />
+                          <stop offset="45%" stopColor="#FACC15" />
+                          <stop offset="100%" stopColor="#EA580C" />
+                        </linearGradient>
+                      </defs>
+                      <text
+                        x="160"
+                        y="86"
+                        textAnchor="middle"
+                        fill="url(#saWinNumGrad)"
+                        stroke="#7C2D12"
+                        strokeWidth="9.5"
+                        paintOrder="stroke"
+                        strokeLinejoin="round"
+                        fontFamily="Outfit, sans-serif"
+                        fontWeight="900"
+                        fontSize={formattedGiantWin.length > 5 ? '72' : '90'}
+                      >
+                        {formattedGiantWin}
+                      </text>
+                    </svg>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* Live WIN value patch */}
+      {roundWin > 0 && (
+        <div className="absolute top-[83.1%] left-[44.5%] w-[24%] h-[2.5%] z-20 bg-[#08343E] flex items-center justify-center pointer-events-none">
+          <span className="font-display font-extrabold text-xs sm:text-sm text-white tabular-nums drop-shadow">
+            {formatBalance3(roundWin)}
+          </span>
+        </div>
+      )}
+
+      {/* Live Bet amount patch */}
+      {bet !== 1000 && (
+        <div className="absolute top-[94.9%] left-[27.8%] w-[11%] h-[2.2%] z-20 bg-[#1B1325] flex items-center justify-start px-0.5 pointer-events-none">
+          <span className="font-display font-extrabold text-[11px] sm:text-xs text-white tabular-nums">
+            {bet.toLocaleString('en-US')}
+          </span>
+        </div>
+      )}
+
+      {/* Live Balance amount patch */}
+      {balance > 0 && (
+        <div className="absolute top-[97.2%] left-[44.5%] w-[26%] h-[2.5%] z-20 bg-[#121024] flex items-center justify-start px-1 pointer-events-none">
+          <span className="font-display font-extrabold text-xs sm:text-[13px] text-white tabular-nums">
+            {formatBalance3(balance)}
+          </span>
+        </div>
+      )}
+
+      {/* Live LV badge patch if player leveled up */}
+      {playerLevel > 0 && (
+        <div className="absolute top-[97.1%] left-[19.4%] w-[9.2%] h-[2.5%] z-20 rounded bg-slate-600 border border-slate-400 flex items-center justify-center pointer-events-none">
+          <span className="font-display font-extrabold text-[10px] text-white">
+            LV{playerLevel}
+          </span>
+        </div>
+      )}
+
+      {/* Bottom 5 Interactive Control Hitboxes */}
+      <button
+        type="button"
+        onClick={() => {
+          playSuperAceSfx('button');
+          setShowSettings(true);
+        }}
+        aria-label="Settings & Paytable"
+        className="absolute top-[87.8%] left-[2.8%] w-[12.5%] h-[6.5%] z-30 rounded-full cursor-pointer"
+      />
+
+      <button
+        type="button"
+        disabled={spinning || cascading}
+        onClick={() => {
+          playSuperAceSfx('button');
+          setShowBetMenu((v) => !v);
+        }}
+        aria-label="Select Bet"
+        className="absolute top-[87.5%] left-[23.5%] w-[16%] h-[9.2%] z-30 cursor-pointer disabled:opacity-60"
+      />
+
+      <button
+        type="button"
+        onClick={() => void runSpinCycle(false)}
+        disabled={spinning || cascading}
+        aria-label="Spin"
+        className={`absolute top-[85.8%] left-[38.8%] w-[22.4%] h-[11.6%] z-30 rounded-full cursor-pointer transition-transform active:scale-95 ${
+          spinning || cascading
+            ? 'ring-4 ring-yellow-300/85 animate-pulse bg-yellow-400/15'
+            : ''
+        }`}
+      />
+
+      <button
+        type="button"
+        onClick={() => {
+          playSuperAceSfx('button');
+          setAutoplay((a) => !a);
+        }}
+        aria-label="Toggle Autoplay"
+        className={`absolute top-[87.8%] left-[63.2%] w-[11.5%] h-[6.4%] z-30 rounded-full cursor-pointer transition-all ${
+          autoplay ? 'ring-2 ring-emerald-400 bg-emerald-400/25 shadow-[0_0_12px_#10B981]' : ''
+        }`}
+      />
+
+      <button
+        type="button"
+        onClick={() => {
+          playSuperAceSfx('button');
+          setTurbo((t) => !t);
+        }}
+        aria-label="Toggle Turbo Spin"
+        className={`absolute top-[87.5%] left-[75.2%] w-[11.5%] h-[8.6%] z-30 rounded-full cursor-pointer transition-all ${
+          turbo ? 'ring-2 ring-amber-300 bg-amber-400/25 shadow-[0_0_12px_#F59E0B]' : ''
+        }`}
+      />
+
+      {onOpenDeposit && (
+        <button
+          type="button"
+          onClick={onOpenDeposit}
+          aria-label="Deposit Balance"
+          className="absolute top-[96.6%] left-[29%] w-[36%] h-[3.4%] z-30 cursor-pointer"
+        />
+      )}
+
+      {/* Bet Selector Popover */}
+      {showBetMenu && (
+        <div className="absolute bottom-[13%] left-[4%] z-40 w-60 rounded-xl bg-[#1F0F08]/95 border border-amber-400/70 p-2.5 shadow-2xl">
+          <div className="flex items-center justify-between text-xs font-bold text-amber-200 mb-2">
+            <span>{language === 'bn' ? 'বেট সিলেক্ট করুন' : 'Select Bet'}</span>
             <button
               type="button"
-              onClick={() => {
-                playArcadeSound('chip', muted);
-                setIntroSlide((s) => (s + 1) % INTRO_SLIDES.length);
-              }}
-              aria-label="Next slide"
-              className="w-8 h-12 flex items-center justify-center text-yellow-200 hover:text-white shrink-0"
+              onClick={() => setShowBetMenu(false)}
+              className="text-white/70 hover:text-white px-1"
             >
-              <ChevronRight className="w-6 h-6" />
+              ×
             </button>
           </div>
-
-          {/* Continue Button & Checkbox */}
-          <div className="w-full flex flex-col items-center gap-2 mt-1">
-            <button
-              type="button"
-              onClick={handleContinueIntro}
-              className="w-44 py-2 rounded-lg bg-gradient-to-b from-[#65C438] via-[#3A9D23] to-[#1D6A0E] border-2 border-[#C8F79A] text-white font-display font-bold text-lg shadow-[0_6px_18px_rgba(0,0,0,0.45)] hover:brightness-110 active:scale-95 transition-all"
-            >
-              {language === 'bn' ? 'চালিয়ে যান' : 'Continue'}
-            </button>
-
-            <label className="flex items-center gap-2 text-xs font-medium text-white/95 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={dontShowAgain}
-                onChange={(e) => setDontShowAgain(e.target.checked)}
-                className="w-4 h-4 accent-lime-400 rounded"
-              />
-              <span>
-                {language === 'bn' ? 'পরবর্তীতে আর দেখাবেন না' : "Don't show next time"}
-              </span>
-            </label>
-          </div>
-
-          {/* Bottom Certification Strip matching Screenshot 1 */}
-          <div className="mt-3 pt-2 border-t border-white/15 w-full text-center space-y-1">
-            <div className="flex items-center justify-center gap-3 text-[11px] font-display font-bold text-white/90">
-              <span className="text-amber-300 font-black tracking-wider">Joya9 × JILI</span>
-              <span>MGA</span>
-              <span className="italic">ga</span>
-              <span className="text-[9px] leading-tight text-left">
-                Gaming Labs
-                <br />
-                Certified RNG
-              </span>
-            </div>
-            <p className="text-[9px] text-white/75 tracking-wide">
-              JOYA9.COM 2026 © JILI® ALL RIGHTS RESERVED
-            </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {BET_LEVELS.map((val, i) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => {
+                  playSuperAceSfx('button');
+                  setBetIdx(i);
+                  setShowBetMenu(false);
+                }}
+                className={`py-1.5 rounded-lg text-xs font-display font-bold tabular-nums ${
+                  betIdx === i
+                    ? 'bg-amber-400 text-[#2B1204]'
+                    : 'bg-white/10 text-amber-100 hover:bg-white/20'
+                }`}
+              >
+                {val.toLocaleString('en-US')}
+              </button>
+            ))}
           </div>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  // ---------------------------------------------------------------------------
-  // MAIN PLAYABLE SUPER ACE SCREEN (Exact match to Screenshots 2 & 3)
-  // ---------------------------------------------------------------------------
-  return (
-    <div
-      className="w-full max-w-md rounded-2xl text-white shadow-[0_0_45px_rgba(245,158,11,0.45)] border-2 border-amber-500/70 overflow-hidden flex flex-col relative"
-      style={{
-        backgroundColor: '#131126',
-        backgroundImage:
-          'radial-gradient(circle at 25% 20%, rgba(79,70,229,0.12) 0%, transparent 45%), radial-gradient(circle at 75% 80%, rgba(139,92,246,0.10) 0%, transparent 45%)',
-      }}
-    >
-      {/* Left Semi-Transparent JILI Sidebar Drawer (Overlays column 1 like Screenshot 2) */}
+      {/* Left JILI Sidebar Drawer */}
       {drawerOpen && (
         <>
-          <div
-            className="absolute inset-y-0 left-0 z-40 w-[78px] bg-black/78 backdrop-blur-xs border-r border-white/15 flex flex-col items-center py-2 px-1 justify-between animate-jaya-win-pop"
-          >
+          <div className="absolute inset-y-0 left-0 z-40 w-[80px] bg-black/82 backdrop-blur-xs border-r border-amber-400/25 flex flex-col items-center py-3 px-1 justify-between">
             <div className="w-full flex flex-col items-center gap-1.5">
               <span className="font-display font-black text-base tracking-wide bg-gradient-to-b from-[#FEF08A] via-[#F59E0B] to-[#D97706] bg-clip-text text-transparent drop-shadow">
                 JILI
@@ -687,13 +1331,13 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      playArcadeSound('chip', muted);
+                      playSuperAceSfx('button');
                       setActivePanel(item.id);
                       setDrawerOpen(false);
                     }}
                     className="w-full py-1 rounded-lg hover:bg-white/10 flex flex-col items-center gap-0.5 transition-colors"
                   >
-                    <div className="w-9 h-9 rounded-full bg-black/70 border border-amber-400/35 flex items-center justify-center shadow-inner">
+                    <div className="w-9 h-9 rounded-full bg-black/75 border border-amber-400/35 flex items-center justify-center shadow-inner">
                       <Icon className={`w-4 h-4 ${item.color}`} />
                     </div>
                     <span className="text-[9px] font-bold text-amber-100 leading-tight text-center tracking-tight">
@@ -705,359 +1349,19 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
             </div>
           </div>
 
-          {/* Attached Wood Bookmark Tab on Right Edge of Open Drawer */}
           <button
             type="button"
             onClick={() => {
-              playArcadeSound('chip', muted);
+              playSuperAceSfx('button');
               setDrawerOpen(false);
             }}
             aria-label="Close JILI drawer"
-            className="absolute left-[78px] top-[98px] z-40 w-6 h-12 rounded-r-lg bg-gradient-to-b from-[#5A3E1B] to-[#3B250C] border border-amber-400/75 flex items-center justify-center text-amber-200 shadow-lg hover:brightness-110"
+            className="absolute left-[80px] top-[12%] z-40 w-6 h-12 rounded-r-lg bg-gradient-to-b from-[#5A3E1B] to-[#3B250C] border border-amber-400/75 flex items-center justify-center text-amber-200 shadow-lg hover:brightness-110"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
         </>
       )}
-
-      {/* Top Dark Damask Wallpaper Zone */}
-      <div className="px-3 pt-2 pb-1.5 flex items-start justify-between relative shrink-0 min-h-[60px]">
-        {/* Top-left subtle utility controls + Free Game badge */}
-        <div className="flex items-center gap-1.5 z-20">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="w-7 h-7 rounded-lg bg-black/40 hover:bg-black/65 border border-white/15 flex items-center justify-center text-white/90"
-          >
-            <X className="w-4 h-4" />
-          </button>
-          <SoundToggleButton muted={muted} onToggle={() => setMuted((m) => !m)} />
-          {freeSpinsLeft > 0 && (
-            <span className="px-2 py-0.5 rounded bg-emerald-600 border border-emerald-300 text-[10px] font-display font-bold text-white animate-pulse">
-              FREE {freeSpinsLeft}
-            </span>
-          )}
-        </div>
-
-        {/* Top-right Faceted Ruby Octagon BUY BONUS Gem */}
-        <button
-          type="button"
-          onClick={() => {
-            playArcadeSound('chip', muted);
-            setShowBuyBonus(true);
-          }}
-          disabled={spinning || cascading}
-          aria-label="Buy Bonus"
-          className="relative z-20 -mt-0.5 hover:scale-105 active:scale-95 transition-transform disabled:opacity-55 drop-shadow-[0_0_12px_rgba(239,68,68,0.65)]"
-        >
-          <BuyBonusGemSvg className="w-13 h-11" />
-        </button>
-      </div>
-
-      {/* Horizontal Mahogany Wood Beam + Maroon Velvet SuperAce Arch */}
-      <div className="relative shrink-0">
-        {/* Wood Plank Trim */}
-        <div
-          className="h-5 w-full bg-gradient-to-b from-[#6B2F18] via-[#4C1D0B] to-[#321005] border-y border-[#8C4626]/60 shadow-inner"
-          aria-hidden="true"
-        />
-
-        {/* Curved Red-Mahogany Arch holding SuperAce + Multiplier Bar */}
-        <div className="bg-[radial-gradient(circle_at_top,#6B1C0E_0%,#3D0F07_65%,#240804_100%)] pt-1 pb-2 px-3 relative border-b border-amber-500/40">
-          {/* Closed Left Bookmark Tab */}
-          {!drawerOpen && (
-            <button
-              type="button"
-              onClick={() => {
-                playArcadeSound('chip', muted);
-                setDrawerOpen(true);
-              }}
-              aria-label="Open JILI menu"
-              className="absolute left-0 -top-2 z-30 bg-gradient-to-b from-[#5A3E1B] to-[#3B250C] border border-amber-400/75 rounded-r-lg px-1.5 py-2 flex flex-col items-center gap-0.5 text-amber-300 hover:brightness-110 shadow-md"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-              <span className="text-[8px] font-display font-black leading-none">JILI</span>
-            </button>
-          )}
-
-          <SuperAceLogoSvg className="h-7 sm:h-8 mx-auto" />
-
-          {/* Glowing Gold Multiplier Bar: x1 x2 x3 x5 (Free Game: x2 x4 x6 x10) */}
-          <div
-            className={`mt-1 mx-auto max-w-[264px] rounded-full border px-4 py-0.5 flex items-center justify-around shadow-[0_4px_14px_rgba(0,0,0,0.5)] ${
-              freeSpinsLeft > 0
-                ? 'bg-gradient-to-b from-[#FDE047] via-[#F59E0B] to-[#B45309] border-yellow-200'
-                : 'bg-gradient-to-b from-[#FDE68A] via-[#D6A849] to-[#8C5E14] border-amber-100/70'
-            }`}
-          >
-            {activeMults.map((m, idx) => {
-              const isActive = idx === comboIdx;
-              return (
-                <span
-                  key={m}
-                  className={`font-display font-black text-lg leading-none transition-transform tabular-nums ${
-                    isActive
-                      ? 'text-[#FFFBEB] scale-120 drop-shadow-[0_0_6px_#DC2626]'
-                      : 'text-[#241304]/85'
-                  }`}
-                >
-                  ×{m}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 5 Recessed Metallic Card Shoe Dispensers */}
-        <div className="relative bg-[#152028] px-2 pt-0.5 pb-1 border-b border-teal-900/90">
-          <div className="grid grid-cols-5 gap-1">
-            {Array.from({ length: 5 }).map((_, colIdx) => (
-              <div
-                key={colIdx}
-                className={`h-5 rounded-t border border-slate-500/70 relative overflow-hidden flex items-end justify-center ${
-                  colIdx === 4
-                    ? 'bg-gradient-to-b from-[#991B1B] via-[#7F1D1D] to-[#450A0A]'
-                    : 'bg-gradient-to-b from-[#CBD5E1] via-[#94A3B8] to-[#64748B]'
-                }`}
-              >
-                {/* Stacked card edge lines */}
-                <div className="w-5 h-2.5 rounded-t-sm bg-black/55 border-x border-t border-white/25" />
-              </div>
-            ))}
-          </div>
-          {/* Floating Tip Toast matching Screenshot 3 */}
-          <div className="mt-0.5 text-center text-[10px] font-semibold text-amber-100/95 truncate drop-shadow">
-            {statusTip}
-          </div>
-        </div>
-      </div>
-
-      {/* 5x4 Playing Cards on Deep Teal Casino Felt */}
-      <div className="relative px-2 py-1.5 bg-[radial-gradient(circle_at_center,#125360_0%,#08323B_100%)] flex-1 overflow-y-auto flex flex-col justify-center">
-        {roundWin > 0 && !spinning && !cascading && (
-          <div className="mb-1.5">
-            <WinBurstBanner
-              amount={roundWin}
-              label={
-                language === 'bn'
-                  ? `মোট জয় (×${activeMults[comboIdx]})`
-                  : `TOTAL WIN (×${activeMults[comboIdx]})`
-              }
-            />
-          </div>
-        )}
-
-        <div className="grid grid-cols-5 gap-1">
-          {grid.map((row, rIdx) =>
-            row.map((cell, cIdx) => {
-              const isGolden = cell.isGolden;
-              const isWin = Boolean(cell.isWinning);
-              const isWild = cell.symbolId === 'joker_small' || cell.symbolId === 'joker_big';
-
-              return (
-                <div
-                  key={`${rIdx}-${cIdx}-${cell.uid}`}
-                  className={`aspect-[3/4] rounded-[4px] border relative overflow-hidden shadow-sm transition-transform duration-150 ${
-                    spinning ? 'animate-pulse scale-95' : ''
-                  } ${
-                    isWin
-                      ? 'border-yellow-300 ring-2 ring-amber-300 scale-[1.03] shadow-[0_0_16px_rgba(253,224,71,0.95)] bg-gradient-to-b from-[#FFFBEB] to-[#FDE047]'
-                      : isGolden
-                      ? 'border-2 border-[#F59E0B] bg-gradient-to-b from-[#FEF9C3] via-[#FDE68A] to-[#F59E0B] shadow-[0_0_10px_rgba(245,158,11,0.55)]'
-                      : isWild
-                      ? 'border-2 border-amber-300 shadow-[0_0_14px_rgba(245,158,11,0.75)]'
-                      : 'border-[#0B2229] bg-gradient-to-b from-[#FFFFFF] via-[#F1F5F9] to-[#CBD5E1]'
-                  }`}
-                >
-                  {/* Gold corner notches on Golden Card matching Screenshot 2 & 3 */}
-                  {isGolden && !isWin && (
-                    <>
-                      <span
-                        className="absolute top-0 right-0 w-2 h-2 bg-amber-300 rotate-45 translate-x-1 -translate-y-1 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                      <span
-                        className="absolute bottom-0 left-0 w-2 h-2 bg-amber-400 rotate-45 -translate-x-1 translate-y-1 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                    </>
-                  )}
-                  {(isGolden || isWin || cell.justTransformed) && (
-                    <div
-                      className="absolute inset-0 w-1/3 bg-gradient-to-r from-transparent via-white/55 to-transparent animate-jaya-shimmer pointer-events-none"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <SuperAceCardArt symbolId={cell.symbolId} isGolden={isGolden} />
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* Curved Gold Rim + Bottom Mahogany Deck + Dark Damask Control Area (Matches Screenshot 2 & 3) */}
-      <div className="relative shrink-0 bg-[#121024]">
-        {/* WIN readout bar sitting right above the curved mahogany arch */}
-        <div className="bg-[#083038] pt-1 pb-2 flex items-center justify-center gap-4 text-xs">
-          <span className="font-display font-extrabold text-[#FACC15] tracking-wider">WIN</span>
-          <span className="font-display font-extrabold text-sm text-white tabular-nums">
-            {roundWin.toFixed(3)}
-          </span>
-        </div>
-
-        {/* Curved Mahogany Wood Lip */}
-        <div className="-mt-2 rounded-t-[50%_18px] border-t-2 border-[#D4AF37] bg-gradient-to-b from-[#5A2411] via-[#3E160A] to-[#171226] px-3 pt-2 pb-2.5 space-y-1.5 relative">
-          {/* Bet Selector Popover */}
-          {showBetMenu && (
-            <div className="absolute bottom-24 left-3 z-30 w-56 rounded-xl bg-[#1F0F08]/95 border border-amber-400/70 p-2.5 shadow-2xl">
-              <div className="flex items-center justify-between text-xs font-bold text-amber-200 mb-2">
-                <span>{language === 'bn' ? 'বেট সিলেক্ট করুন' : 'Select Bet'}</span>
-                <button type="button" onClick={() => setShowBetMenu(false)} className="text-white/70">
-                  ×
-                </button>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {BET_LEVELS.map((val, i) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => {
-                      playArcadeSound('chip', muted);
-                      setBetIdx(i);
-                      setShowBetMenu(false);
-                    }}
-                    className={`py-1.5 rounded-lg text-xs font-display font-bold tabular-nums ${
-                      betIdx === i
-                        ? 'bg-amber-400 text-[#2B1204]'
-                        : 'bg-white/10 text-amber-100 hover:bg-white/20'
-                    }`}
-                  >
-                    ৳{val}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 5-Button Control Row matching exact Screenshot 2 & 3 spacing */}
-          <div className="flex items-center justify-between gap-2">
-            {/* Far Left: Settings Gear */}
-            <button
-              type="button"
-              onClick={() => {
-                playArcadeSound('chip', muted);
-                setShowSettings(true);
-              }}
-              aria-label="Game Settings & Rules"
-              className="w-10 h-10 rounded-full bg-[#3A2838]/75 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center shadow"
-            >
-              <Settings className="w-5 h-5" />
-            </button>
-
-            {/* Left-Center: Bet Coin Button */}
-            <button
-              type="button"
-              disabled={spinning || cascading}
-              onClick={() => {
-                playArcadeSound('chip', muted);
-                setShowBetMenu((v) => !v);
-              }}
-              className="flex flex-col items-center gap-0.5 text-slate-200 hover:text-amber-300 disabled:opacity-55"
-            >
-              <div className="w-9 h-9 rounded-full bg-[#4A3248] border border-white/20 flex items-center justify-center shadow">
-                <Coins className="w-4 h-4 text-emerald-400" />
-              </div>
-              <span className="text-[10px] font-display font-bold tabular-nums">
-                Bet <strong className="text-xs text-white">{bet}</strong>
-              </span>
-            </button>
-
-            {/* Center: Large 3D Golden JILI Spin Button */}
-            <button
-              type="button"
-              onClick={() => void runSpinCycle(false)}
-              disabled={spinning || cascading}
-              className="relative w-[70px] h-[70px] -mt-2 rounded-full bg-gradient-to-b from-[#FEF08A] via-[#F59E0B] to-[#B45309] border-[3px] border-[#FDE68A] shadow-[0_0_24px_rgba(250,204,21,0.75)] flex items-center justify-center active:scale-95 transition-transform disabled:opacity-65"
-            >
-              <RotateCw
-                className={`w-12 h-12 text-white/75 absolute ${
-                  spinning || cascading ? 'animate-spin' : ''
-                }`}
-              />
-              <span className="relative z-10 font-display font-black text-xs text-[#F59E0B] drop-shadow-[0_1px_1px_#451A03]">
-                {freeSpinsLeft > 0 ? `FREE ${freeSpinsLeft}` : spinning || cascading ? '...' : 'JILI'}
-              </span>
-            </button>
-
-            {/* Right-Center: Autoplay Button */}
-            <button
-              type="button"
-              onClick={() => {
-                playArcadeSound('chip', muted);
-                setAutoplay((a) => !a);
-              }}
-              className="flex flex-col items-center gap-0.5"
-            >
-              <div
-                className={`w-9 h-9 rounded-full border flex items-center justify-center shadow transition-all ${
-                  autoplay
-                    ? 'bg-emerald-500 border-emerald-200 text-[#052E16] shadow-[0_0_14px_rgba(16,185,129,0.75)]'
-                    : 'bg-[#4A3248] border-amber-300/40 text-amber-300'
-                }`}
-              >
-                <RotateCw className={`w-4 h-4 ${autoplay ? 'animate-spin' : ''}`} />
-              </div>
-              <span className="text-[8px] text-slate-400 whitespace-nowrap">
-                {autoplay ? 'Auto ON' : 'Tap to autoplay'}
-              </span>
-            </button>
-
-            {/* Far Right: Turbo Lightning Button */}
-            <button
-              type="button"
-              onClick={() => {
-                playArcadeSound('chip', muted);
-                setTurbo((t) => !t);
-              }}
-              className="flex flex-col items-center gap-0.5"
-            >
-              <div
-                className={`w-9 h-9 rounded-full border flex items-center justify-center shadow transition-all ${
-                  turbo
-                    ? 'bg-amber-400 border-white text-[#2D140E] shadow-[0_0_14px_rgba(250,204,21,0.8)]'
-                    : 'bg-[#4A3248] border-amber-300/40 text-amber-300'
-                }`}
-              >
-                <Zap className="w-4 h-4 fill-current" />
-              </div>
-              <span
-                className={`w-6 h-1.5 rounded-full ${
-                  turbo ? 'bg-amber-400' : 'bg-[#785328]'
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-
-          {/* Very Bottom Status Row: LV0 + Balance + Wi-Fi */}
-          <div className="flex items-center justify-between text-xs pt-0.5">
-            <div className="flex items-center gap-2">
-              <span className="px-1.5 py-[1px] rounded bg-slate-600/80 border border-slate-400/60 font-display font-bold text-[10px] text-slate-200 tracking-wider">
-                LV{playerLevel}
-              </span>
-              <span className="text-amber-400 font-semibold">
-                Balance{' '}
-                <strong className="text-white font-display font-bold tabular-nums ml-1.5">
-                  {balance.toFixed(3)}
-                </strong>
-              </span>
-            </div>
-            <Wifi className="w-4 h-4 text-lime-400" aria-label="Connected" />
-          </div>
-        </div>
-      </div>
 
       {/* BUY BONUS MODAL */}
       {showBuyBonus && (
@@ -1075,7 +1379,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                 : 'Unlock 10 instant Free Spins with guaranteed Scatters and ×2, ×4, ×6, ×10 cascade multipliers!'}
             </p>
             <div className="py-1.5 rounded-lg bg-black/40 border border-amber-400/30 font-display font-extrabold text-amber-300 tabular-nums">
-              Cost: ৳{buyBonusCost} (25× Bet)
+              Cost: ৳{buyBonusCost.toLocaleString()} (25× Bet)
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -1102,13 +1406,58 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-xs rounded-2xl bg-[#1C1226] border border-amber-400/60 p-4 space-y-3 text-xs">
             <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <span className="font-display font-bold text-sm text-amber-300">
-                SuperAce Paytable & Info
+              <span className="font-display font-bold text-sm text-amber-300 flex items-center gap-1.5">
+                <Settings className="w-4 h-4" />
+                <span>SuperAce Settings</span>
               </span>
-              <button type="button" onClick={() => setShowSettings(false)} className="text-white/80">
+              <button
+                type="button"
+                onClick={() => setShowSettings(false)}
+                className="text-white/80"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMusicOn((m) => !m)}
+                className={`py-2 px-1.5 rounded-lg font-bold flex items-center justify-center gap-1 border text-[11px] ${
+                  musicOn
+                    ? 'bg-emerald-600/80 border-emerald-400 text-white'
+                    : 'bg-white/10 border-white/15 text-slate-300'
+                }`}
+              >
+                <Music className="w-3.5 h-3.5" />
+                <span>BGM</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSfxOn((s) => !s)}
+                className={`py-2 px-1.5 rounded-lg font-bold flex items-center justify-center gap-1 border text-[11px] ${
+                  sfxOn
+                    ? 'bg-amber-500/85 border-amber-300 text-[#231002]'
+                    : 'bg-white/10 border-white/15 text-slate-300'
+                }`}
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>SFX</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setVoiceOn((v) => !v)}
+                className={`py-2 px-1.5 rounded-lg font-bold flex items-center justify-center gap-1 border text-[11px] ${
+                  voiceOn
+                    ? 'bg-pink-600/85 border-pink-300 text-white'
+                    : 'bg-white/10 border-white/15 text-slate-300'
+                }`}
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>Voice</span>
+              </button>
+            </div>
+
             <div className="space-y-1.5 text-slate-200 leading-relaxed">
               <p>
                 <strong>• 1024 Ways:</strong> Match symbols on consecutive reels from left to right.
@@ -1120,26 +1469,27 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                 <strong>• Multipliers:</strong> Base Game ×1→×2→×3→×5 · Free Game ×2→×4→×6→×10.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  localStorage.removeItem(SKIP_INTRO_KEY);
-                } catch {
-                  // ignore
-                }
-                setShowSettings(false);
-                setShowIntro(true);
-              }}
-              className="w-full py-2 rounded-lg bg-amber-400/20 border border-amber-400/50 text-amber-200 font-bold hover:bg-amber-400/30"
-            >
-              {language === 'bn' ? 'ইন্ট্রো স্ক্রিন আবার দেখুন' : 'View Intro Screen Again'}
-            </button>
+
+            {hasSpun && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHasSpun(false);
+                  setRoundWin(0);
+                  setActiveComboBanner(null);
+                  setComboIdx(0);
+                  setShowSettings(false);
+                }}
+                className="w-full py-2 rounded-lg bg-amber-400/20 border border-amber-400/50 text-amber-200 font-bold hover:bg-amber-400/30"
+              >
+                {language === 'bn' ? 'মূল বোর্ডে ফিরুন' : 'Reset to Showcase Board'}
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {/* SIDE DRAWER FEATURE MODAL (Backpack / Mission / Tournament / Highlights / Bell) */}
+      {/* SIDE DRAWER FEATURE MODAL */}
       {activePanel && (
         <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-xs rounded-2xl bg-[#1A1328] border border-amber-400/60 p-4 space-y-3 text-xs">
@@ -1147,7 +1497,11 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
               <span className="font-display font-bold text-sm text-amber-300 uppercase">
                 {activePanel}
               </span>
-              <button type="button" onClick={() => setActivePanel(null)} className="text-white/80">
+              <button
+                type="button"
+                onClick={() => setActivePanel(null)}
+                className="text-white/80"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1165,7 +1519,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                     type="button"
                     disabled={spinCount < 5 || missionClaimed}
                     onClick={() => {
-                      playArcadeSound('bigwin', muted);
+                      playSuperAceSfx('bigWin');
                       onUpdateBalance(50);
                       setMissionClaimed(true);
                     }}
@@ -1196,7 +1550,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    playArcadeSound('bigwin', muted);
+                    playSuperAceSfx('freeSpinTrigger');
                     setFreeSpinsLeft((s) => s + 3);
                     setActivePanel(null);
                   }}
@@ -1239,7 +1593,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                   {activePanel === 'tournament' &&
                     `Your Session Rank Score: ${(comboHits * 120 + spinCount * 15).toLocaleString()} pts`}
                   {activePanel === 'bell' &&
-                    'Joya9 × JILI SuperAce Event: Daily 12% deposit bonus & 10x puzzle multiplier rewards active.'}
+                    '3xBet × JILI SuperAce Event: Daily 12% deposit bonus & 10x puzzle multiplier rewards active.'}
                 </p>
               </div>
             )}

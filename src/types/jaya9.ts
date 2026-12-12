@@ -138,7 +138,9 @@ export interface CompanySharePurchase {
   trxId: string;
   createdAt: string;
   status?: 'pending' | 'approved' | 'rejected';
+  approvedAt?: string;
   dividendPaid?: number;
+  dividendWithdrawn?: number;
 }
 
 export interface VoucherConfig {

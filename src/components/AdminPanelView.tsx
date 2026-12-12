@@ -1374,14 +1374,26 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                                       type="button"
                                       onClick={() => {
                                         onShareDecision(sh.id, 'approved');
-                                        notify(language === 'bn' ? 'শেয়ার অনুমোদিত!' : 'Share approved!');
+                                        notify(language === 'bn' ? 'শেয়ার অনুমোদিত ও ড্যাশবোর্ড আনলক হয়েছে!' : 'Share approved!');
                                       }}
-                                      className="px-2 py-1 rounded bg-emerald-600 text-white font-semibold"
+                                      className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                                     >
                                       {language === 'bn' ? 'অনুমোদন' : 'Approve'}
                                     </button>
                                   )}
-                                  {sh.status !== 'rejected' && (
+                                  {sh.status === 'pending' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onShareDecision(sh.id, 'rejected');
+                                        notify(language === 'bn' ? 'শেয়ার আবেদন বাতিল করা হয়েছে।' : 'Share rejected.');
+                                      }}
+                                      className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold"
+                                    >
+                                      {language === 'bn' ? 'বাতিল' : 'Reject'}
+                                    </button>
+                                  )}
+                                  {sh.status === 'approved' && (
                                     <button
                                       type="button"
                                       onClick={() => {

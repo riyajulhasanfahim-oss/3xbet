@@ -91,6 +91,7 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
           language={language}
           balance={balance}
           onUpdateBalance={onUpdateBalance}
+          onOpenDeposit={onOpenDeposit}
           onClose={onClose}
         />
       );
@@ -186,6 +187,17 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
       />
     );
   };
+
+  if (game.id === 'super-ace') {
+    return (
+      <main
+        id="game-page"
+        className="flex-1 min-h-[calc(100vh-110px)] pb-16 bg-[#121024] text-white relative overflow-x-hidden flex flex-col items-center justify-start sm:py-4"
+      >
+        {renderGameView()}
+      </main>
+    );
+  }
 
   return (
     <main

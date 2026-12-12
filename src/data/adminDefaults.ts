@@ -17,7 +17,7 @@ export const DEFAULT_ADMIN_CONFIG: PlatformControlConfig = {
   shareMonthlyProfitPerPercent: 5000,
   agentFee: 1000,
   autoApproveDeposits: true,
-  autoApproveShares: true,
+  autoApproveShares: false,
   marqueeTextBn:
     'স্বাগতম: বিশ্বস্ত ক্রিকেট এক্সচেঞ্জ এবং বেটিং প্ল্যাটফর্ম Joya9-এ • তাৎক্ষণিক ডিপোজিট ও উত্তোলন • ১২% দৈনিক বোনাস এবং ২৪/৭ লাইভ সাপোর্ট •',
   marqueeTextEn:
