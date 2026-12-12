@@ -1,23 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  Bell,
-  Briefcase,
-  CheckSquare,
-  ChevronLeft,
   Crown,
-  Flame,
-  Gift,
-  Maximize2,
   Mic,
-  Minimize2,
   Music,
   Settings,
-  Sparkles,
-  Trophy,
   Volume2,
-  VolumeX,
-  Wallet,
   X,
 } from 'lucide-react';
 import { GameItem, Language } from '../../types/jaya9';
@@ -30,6 +17,9 @@ import {
   stopSuperAceMusic,
   stopSuperAceVoice,
 } from '../../utils/superAceAudio';
+import { SUPER_ACE_SKIP_BOOT_KEY, SuperAceBootSequence } from './SuperAceBootSequence';
+import { JiliDrawerPanelId, SuperAceJiliSidebar } from './SuperAceJiliSidebar';
+import { SuperAceTopPullDrawer } from './SuperAceTopPullDrawer';
 
 interface SuperAceGameViewProps {
   game: GameItem;
@@ -37,6 +27,8 @@ interface SuperAceGameViewProps {
   balance: number;
   onUpdateBalance: (delta: number) => void;
   onOpenDeposit?: () => void;
+  onOpenPromotions?: () => void;
+  onSelectGame?: (game: GameItem) => void;
   onClose: () => void;
 }
 
@@ -61,14 +53,7 @@ interface GridCell {
   justTransformed?: boolean;
 }
 
-type DrawerPanelId =
-  | 'backpack'
-  | 'mission'
-  | 'winmore'
-  | 'tournament'
-  | 'highlights'
-  | 'bell'
-  | null;
+type DrawerPanelId = JiliDrawerPanelId;
 
 const SUPER_ACE_IMAGE = '/assets/aistudio/Screenshot_20261212-095022_0c43604e.png';
 const SUPER_ACE_INTRO_BEAMS_IMAGE = '/assets/aistudio/Screenshot_20261212-120506_8bcea960.png';
@@ -346,11 +331,20 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   balance,
   onUpdateBalance,
   onOpenDeposit,
+  onOpenPromotions,
+  onSelectGame,
   onClose,
 }) => {
+  const [bootDone, setBootDone] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SUPER_ACE_SKIP_BOOT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [playStarted, setPlayStarted] = useState(false);
   const [hasSpun, setHasSpun] = useState(false);
-  const [introActive, setIntroActive] = useState(true);
-  const [introDealtCount, setIntroDealtCount] = useState(0);
+  const [introStage, setIntroStage] = useState<'none' | 'dealing' | 'settled'>('none');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [grid, setGrid] = useState<GridCell[][]>(createShowcaseGrid);
   const [spinningCols, setSpinningCols] = useState<boolean[]>([
@@ -397,8 +391,8 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   const [showSettings, setShowSettings] = useState(false);
 
   const [spinCount, setSpinCount] = useState(0);
+  const [totalBet, setTotalBet] = useState(0);
   const [comboHits, setComboHits] = useState(0);
-  const [missionClaimed, setMissionClaimed] = useState(false);
   const [highlights, setHighlights] = useState<Array<{ id: number; amount: number; mult: number }>>(
     []
   );
@@ -505,54 +499,12 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
 
   useEffect(() => {
     unmountedRef.current = false;
-    setAudioStarted(true);
-    setSuperAceAudioState(false, false, false);
     preloadSuperAceAudio();
-    startSuperAceMusic();
-
-    // Authentic Super Ace entrance sequence:
-    // 0-340ms: Empty felt + Super Ace watermark + emerald/gold stage beams + entrance flourish
-    // 340-1180ms: Rapid 20-card column-by-column dealing from top card shoes with crisp audio
-    setIntroActive(true);
-    setIntroDealtCount(0);
-    clearIntroTimers();
-
-    const startFxTimer = window.setTimeout(() => {
-      if (!unmountedRef.current) {
-        playSuperAceSfx('introEntrance');
-      }
-    }, 55);
-    introTimersRef.current.push(startFxTimer);
-
-    const dealStartDelay = 340;
-    const cardStepMs = 42;
-    for (let i = 1; i <= 20; i++) {
-      const t = window.setTimeout(() => {
-        if (unmountedRef.current) return;
-        setIntroDealtCount(i);
-        const col = Math.floor((i - 1) / 4);
-        const row = (i - 1) % 4;
-        if (row === 0 || row === 2) {
-          playSuperAceSfx('introDealCard', col);
-        }
-      }, dealStartDelay + i * cardStepMs);
-      introTimersRef.current.push(t);
-    }
-
-    const finishSoundTimer = window.setTimeout(() => {
-      if (!unmountedRef.current) {
-        playSuperAceSfx('introFinish');
-      }
-    }, dealStartDelay + 20 * cardStepMs + 40);
-    introTimersRef.current.push(finishSoundTimer);
-
-    const finishIntroTimer = window.setTimeout(() => {
-      if (!unmountedRef.current) {
-        setIntroActive(false);
-      }
-    }, dealStartDelay + 20 * cardStepMs + 340);
-    introTimersRef.current.push(finishIntroTimer);
-
+    // Pre-decode cabinet & stage-beam images into GPU memory ahead of clicking PLAY
+    const preloadBg = new Image();
+    preloadBg.src = SUPER_ACE_IMAGE;
+    const preloadBeams = new Image();
+    preloadBeams.src = SUPER_ACE_INTRO_BEAMS_IMAGE;
     return () => {
       unmountedRef.current = true;
       clearIntroTimers();
@@ -560,6 +512,58 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
       stopSuperAceVoice();
     };
   }, [clearIntroTimers]);
+
+  useEffect(() => {
+    if (!playStarted) return;
+
+    setAudioStarted(true);
+    setSuperAceAudioState(false, false, false);
+    preloadSuperAceAudio();
+    startSuperAceMusic();
+
+    // Pure GPU zero-rerender card dealing entrance right after clicking PLAY:
+    // Single state transition sets 'dealing'; CSS animation-delay deals all 20 cards
+    // smoothly at locked 60-120fps while timers ONLY trigger synced audio cues.
+    setIntroStage('dealing');
+    clearIntroTimers();
+
+    const startFxTimer = window.setTimeout(() => {
+      if (!unmountedRef.current) {
+        playSuperAceSfx('introEntrance');
+      }
+    }, 35);
+    introTimersRef.current.push(startFxTimer);
+
+    const dealBaseMs = 210;
+    const colStepMs = 115;
+    const rowStepMs = 38;
+
+    for (let col = 0; col < 5; col++) {
+      const t1 = window.setTimeout(() => {
+        if (!unmountedRef.current) playSuperAceSfx('introDealCard', col);
+      }, dealBaseMs + col * colStepMs);
+      const t2 = window.setTimeout(() => {
+        if (!unmountedRef.current) playSuperAceSfx('introDealCard', col);
+      }, dealBaseMs + col * colStepMs + rowStepMs * 2);
+      introTimersRef.current.push(t1, t2);
+    }
+
+    const lastCardLandsMs = dealBaseMs + 4 * colStepMs + 3 * rowStepMs + 260;
+    const finishSoundTimer = window.setTimeout(() => {
+      if (!unmountedRef.current) {
+        playSuperAceSfx('introFinish');
+      }
+    }, lastCardLandsMs);
+    introTimersRef.current.push(finishSoundTimer);
+
+    // Transition smoothly to 'settled' AFTER the finale sheen completes — cards stay mounted with zero pop!
+    const settleTimer = window.setTimeout(() => {
+      if (!unmountedRef.current) {
+        setIntroStage('settled');
+      }
+    }, lastCardLandsMs + 720);
+    introTimersRef.current.push(settleTimer);
+  }, [playStarted, clearIntroTimers]);
 
   const bet = BET_LEVELS[betIdx];
   const buyBonusCost = bet * 25;
@@ -586,17 +590,19 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
       return;
     }
 
-    if (introActive) {
+    if (introStage === 'dealing') {
       clearIntroTimers();
-      setIntroDealtCount(20);
-      setIntroActive(false);
+      setIntroStage('settled');
     }
     setHasSpun(true);
     setShowBetMenu(false);
     setShowBuyBonus(false);
     setTopMenuOpen(false);
     setLiveTip(null);
-    if (cost > 0) onUpdateBalance(-cost);
+    if (cost > 0) {
+      onUpdateBalance(-cost);
+      setTotalBet((t) => t + cost);
+    }
     if (isFree) setFreeSpinsLeft((s) => Math.max(0, s - 1));
 
     setSpinning(true);
@@ -825,9 +831,62 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
     activeComboBanner && (activeComboBanner.tierLabel || activeComboBanner.comboStep >= 2)
   );
 
+  const handleExitGame = useCallback(() => {
+    clearIntroTimers();
+    stopSuperAceMusic(true);
+    stopSuperAceVoice();
+    onClose();
+  }, [clearIntroTimers, onClose]);
+
+  const handleOpenDeposit = useCallback(() => {
+    clearIntroTimers();
+    stopSuperAceMusic(true);
+    stopSuperAceVoice();
+    onOpenDeposit?.();
+  }, [clearIntroTimers, onOpenDeposit]);
+
+  const handleOpenPromotions = useCallback(() => {
+    clearIntroTimers();
+    stopSuperAceMusic(true);
+    stopSuperAceVoice();
+    onOpenPromotions?.();
+  }, [clearIntroTimers, onOpenPromotions]);
+
+  const handleSelectOtherGame = useCallback(
+    (nextGame: GameItem) => {
+      clearIntroTimers();
+      stopSuperAceMusic(true);
+      stopSuperAceVoice();
+      onSelectGame?.(nextGame);
+    },
+    [clearIntroTimers, onSelectGame]
+  );
+
+  if (!bootDone) {
+    return (
+      <SuperAceBootSequence
+        language={language}
+        balance={balance}
+        isFullscreen={isFullscreen}
+        topMenuOpen={topMenuOpen}
+        onTopMenuOpenChange={setTopMenuOpen}
+        onToggleFullscreen={toggleBrowserFullscreen}
+        onContinue={() => {
+          setBootDone(true);
+        }}
+        onBack={handleExitGame}
+        onOpenDeposit={onOpenDeposit ? handleOpenDeposit : undefined}
+        onOpenPromotions={onOpenPromotions ? handleOpenPromotions : undefined}
+        onSelectGame={onSelectGame ? handleSelectOtherGame : undefined}
+      />
+    );
+  }
+
   return (
     <div
-      onPointerDown={ensureMusicStarted}
+      onPointerDown={() => {
+        if (playStarted) ensureMusicStarted();
+      }}
       className={`w-full h-[100dvh] sm:h-[100dvh] sm:w-auto sm:aspect-[45/88] mx-auto relative overflow-hidden bg-[#121024] select-none transition-all duration-300 ${
         isCelebrating
           ? 'shadow-[0_0_65px_rgba(250,204,21,0.75)]'
@@ -848,8 +907,8 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         }}
       />
 
-      {/* Entrance Empty Felt + Super Ace Watermark + Emerald/Golden Stage Beams Overlay */}
-      {introActive && (
+      {/* Entrance Empty Felt + Super Ace Watermark Overlay (smoothly fades out once cards settle) */}
+      {introStage === 'dealing' && (
         <img
           src={SUPER_ACE_INTRO_BEAMS_IMAGE}
           alt=""
@@ -864,16 +923,103 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         />
       )}
 
-      {/* Luminous White-Gold Reveal Flash Veil during Entrance (matches Screenshot 120439) */}
-      {introActive && (
+      {/* Luminous White-Gold Reveal Flash Veil during Entrance (pure GPU opacity fade) */}
+      {introStage === 'dealing' && (
         <div
-          className="absolute inset-0 z-[25] pointer-events-none bg-gradient-to-b from-white/55 via-amber-100/45 to-white/30 animate-sa-intro-veil"
+          className="absolute inset-0 z-[25] pointer-events-none bg-gradient-to-b from-white/50 via-amber-100/35 to-white/20 animate-sa-intro-veil-hq"
           aria-hidden="true"
         />
       )}
 
+      {/* === START OVERLAY SCREEN: Dark Dimmed Cabinet + SuperAce Logo + Glowing Orange PLAY Button (matches Screenshot 122941) === */}
+      {!playStarted && (
+        <div className="absolute inset-0 z-[35] flex flex-col items-center justify-center overflow-hidden">
+          {/* Darkened Empty Felt Cover over the card area & bottom controls so it matches Screenshot 122941 */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(4,6,14,0.74) 0%, rgba(8,12,20,0.62) 28%, rgba(4,26,30,0.96) 32%, rgba(5,31,36,0.97) 72%, rgba(16,8,6,0.94) 80%, rgba(5,6,16,0.97) 100%)',
+            }}
+            aria-hidden="true"
+          />
+
+          {/* Subtle curved golden rim at bottom of felt table */}
+          <div
+            className="absolute left-[-8%] right-[-8%] top-[73.5%] h-[10%] rounded-b-[100%] border-b-2 border-[#6B4E1E]/55 bg-gradient-to-b from-transparent via-[#1B100A]/75 to-[#080712]/95 pointer-events-none"
+            aria-hidden="true"
+          />
+
+          {/* Centered SuperAce 3D Gold Logo + Bright Orange PLAY Button */}
+          <div className="relative z-10 flex flex-col items-center justify-center -mt-4">
+            <svg
+              viewBox="0 0 320 68"
+              className="w-[215px] sm:w-[240px] drop-shadow-[0_6px_16px_rgba(0,0,0,0.85)]"
+              aria-label="SuperAce"
+            >
+              <defs>
+                <linearGradient id="saPlayLogoGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#FFFDE7" />
+                  <stop offset="45%" stopColor="#FDE047" />
+                  <stop offset="82%" stopColor="#F59E0B" />
+                  <stop offset="100%" stopColor="#B45309" />
+                </linearGradient>
+              </defs>
+              <text
+                x="160"
+                y="50"
+                textAnchor="middle"
+                fill="url(#saPlayLogoGrad)"
+                stroke="#160702"
+                strokeWidth="7.5"
+                paintOrder="stroke"
+                strokeLinejoin="round"
+                fontFamily="Outfit, sans-serif"
+                fontWeight="900"
+                fontSize="48"
+                letterSpacing="-0.5"
+              >
+                SuperAce
+              </text>
+            </svg>
+
+            <button
+              type="button"
+              onClick={() => {
+                playSuperAceSfx('button');
+                setTopMenuOpen(false);
+                setSuperAceAudioState(false, false, false);
+                startSuperAceMusic();
+                setPlayStarted(true);
+              }}
+              className="mt-3 relative w-[184px] sm:w-[198px] py-2.5 rounded-[5px] bg-gradient-to-b from-[#FDE047] via-[#F97316] to-[#EA580C] border-2 border-[#FDBA74] shadow-[0_6px_26px_rgba(249,115,22,0.55),inset_0_2px_0_rgba(255,255,255,0.65)] hover:brightness-110 active:scale-95 transition-all cursor-pointer overflow-visible"
+            >
+              {/* Bright Star Glint on Top-Left Edge matching Screenshot 122941 */}
+              <span
+                className="pointer-events-none absolute -top-2.5 left-5 w-7 h-7 flex items-center justify-center animate-sa-sparkle"
+                aria-hidden="true"
+              >
+                <svg viewBox="0 0 32 32" className="w-full h-full drop-shadow-[0_0_8px_#FFFBEB]">
+                  <path
+                    d="M16 0 L18.5 13.5 L32 16 L18.5 18.5 L16 32 L13.5 18.5 L0 16 L13.5 13.5 Z"
+                    fill="#FFFBEB"
+                  />
+                </svg>
+              </span>
+
+              <span
+                className="font-display font-bold text-2xl sm:text-[26px] tracking-[0.16em] text-white leading-none"
+                style={{ textShadow: '0 2px 6px rgba(154,52,18,0.85)' }}
+              >
+                PLAY
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Dynamic Cabinet Rim Lighting Overlay during Wins / Free Games */}
-      {(isCelebrating || freeSpinsLeft > 0) && (
+      {(isCelebrating || freeSpinsLeft > 0) && playStarted && (
         <div
           className={`absolute inset-0 z-10 pointer-events-none transition-opacity duration-300 ${
             isCelebrating
@@ -884,128 +1030,30 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         />
       )}
 
-      {/* Discreet Top-Left Lobby Exit + Sound + Fullscreen Toggle */}
-      <div className="absolute top-[1.2%] left-[2.2%] z-30 flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            clearIntroTimers();
-            stopSuperAceMusic();
-            stopSuperAceVoice();
-            onClose();
-          }}
-          aria-label="Back to Lobby"
-          title={language === 'bn' ? 'লবিতে ফিরুন' : 'Back to Lobby'}
-          className="w-7 h-7 rounded-lg bg-black/45 hover:bg-black/75 border border-white/15 flex items-center justify-center text-white/85 hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const nextAudio = !musicOn;
-            setMusicOn(nextAudio);
-            setSfxOn(nextAudio);
-            setVoiceOn(nextAudio);
-          }}
-          aria-label={musicOn ? 'Mute Sound' : 'Unmute Sound'}
-          className="w-7 h-7 rounded-lg bg-black/45 hover:bg-black/75 border border-white/15 flex items-center justify-center text-amber-200 transition-colors"
-        >
-          {musicOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-        </button>
-        <button
-          type="button"
-          onClick={toggleBrowserFullscreen}
-          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-          title={language === 'bn' ? 'ফুল স্ক্রিন' : 'Full Screen'}
-          className="w-7 h-7 rounded-lg bg-black/45 hover:bg-black/75 border border-white/15 flex items-center justify-center text-amber-100 hover:text-white transition-colors"
-        >
-          {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-        </button>
-        {freeSpinsLeft > 0 && (
+      {/* Free Spins Badge (only shown during Free Games) */}
+      {freeSpinsLeft > 0 && playStarted && (
+        <div className="absolute top-[1.2%] left-[2.2%] z-30">
           <span className="px-2 py-0.5 rounded bg-emerald-600 border border-emerald-300 text-[10px] font-display font-bold text-white animate-pulse shadow">
             FREE {freeSpinsLeft}
           </span>
-        )}
-      </div>
-
-      {/* Top-Center ▼ Pull-Down Tab Hitbox */}
-      <button
-        type="button"
-        onClick={() => {
-          playSuperAceSfx('button');
-          setTopMenuOpen((o) => !o);
-        }}
-        aria-label="Quick Menu"
-        className="absolute top-0 left-[43%] w-[14%] h-[3.6%] z-30 cursor-pointer"
-      />
-
-      {/* Quick Pull-Down Drawer when ▼ tab is clicked */}
-      {topMenuOpen && (
-        <div className="absolute top-[4%] left-1/2 -translate-x-1/2 z-40 w-[276px] rounded-xl bg-[#191632]/95 border border-amber-400/55 p-2.5 shadow-2xl flex flex-col gap-1.5 text-xs">
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setMusicOn((v) => !v)}
-              className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 font-bold text-[11px] ${
-                musicOn ? 'bg-emerald-600/85 text-white' : 'bg-white/10 text-slate-300'
-              }`}
-            >
-              <Music className="w-3.5 h-3.5" />
-              <span>BGM</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSfxOn((v) => !v)}
-              className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 font-bold text-[11px] ${
-                sfxOn ? 'bg-amber-500/85 text-[#1F0F03]' : 'bg-white/10 text-slate-300'
-              }`}
-            >
-              <Volume2 className="w-3.5 h-3.5" />
-              <span>SFX</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setVoiceOn((v) => !v)}
-              className={`py-1.5 px-1.5 rounded-lg flex items-center justify-center gap-1 font-bold text-[11px] ${
-                voiceOn ? 'bg-pink-500/85 text-white' : 'bg-white/10 text-slate-300'
-              }`}
-            >
-              <Mic className="w-3.5 h-3.5" />
-              <span>Voice</span>
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            {onOpenDeposit && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTopMenuOpen(false);
-                  onOpenDeposit();
-                }}
-                className="py-1.5 px-2 rounded-lg bg-[#ED6E0A] text-white font-bold flex items-center justify-center gap-1"
-              >
-                <Wallet className="w-3.5 h-3.5" />
-                <span>{language === 'bn' ? 'আমানত' : 'Deposit'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                stopSuperAceMusic();
-                stopSuperAceVoice();
-                onClose();
-              }}
-              className={`py-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold flex items-center justify-center gap-1 ${
-                onOpenDeposit ? '' : 'col-span-2'
-              }`}
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{language === 'bn' ? 'লবি' : 'Exit Game'}</span>
-            </button>
-          </div>
         </div>
       )}
+
+      {/* Interactive Top-Center ▼ Pull-Down Navigation Drawer (tap or drag down — matches Screenshot 123009) */}
+      <SuperAceTopPullDrawer
+        language={language}
+        balance={balance}
+        currentGameId="super-ace"
+        isFullscreen={isFullscreen}
+        isOpen={topMenuOpen}
+        onOpenChange={setTopMenuOpen}
+        onToggleFullscreen={toggleBrowserFullscreen}
+        onBack={handleExitGame}
+        onHome={handleExitGame}
+        onOpenDeposit={onOpenDeposit ? handleOpenDeposit : undefined}
+        onOpenPromotions={onOpenPromotions ? handleOpenPromotions : undefined}
+        onSelectGame={onSelectGame ? handleSelectOtherGame : undefined}
+      />
 
       {/* Top-Right BUY BONUS Ruby Hitbox */}
       <button
@@ -1071,8 +1119,8 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         </div>
       )}
 
-      {/* Playable 5x4 Photo-Sliced Card Grid + Entrance Beams + Lighting + Coin Rain + COMBO Win Display */}
-      {(hasSpun || introActive) && (
+      {/* Playable 5x4 Photo-Sliced Card Grid + High-FPS GPU Entrance Beams + Finale Sheen + Coin Rain + COMBO Win Display */}
+      {(hasSpun || introStage !== 'none') && (
         <div
           className="absolute z-20 overflow-visible"
           style={{
@@ -1080,37 +1128,51 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
             left: '1.944%',
             width: '95.972%',
             height: '47.372%',
-            background: introActive
-              ? 'transparent'
-              : 'linear-gradient(180deg, #134C58 0%, #0E424D 50%, #09303A 100%)',
+            background:
+              introStage === 'dealing'
+                ? 'transparent'
+                : 'linear-gradient(180deg, #134C58 0%, #0E424D 50%, #09303A 100%)',
           }}
         >
-          {/* Animated Vertical Emerald & Golden Stage Light Beams on Unfilled Columns During Entrance */}
-          {introActive && (
+          {/* Volumetric Pure-GPU Emerald & Gold Column Spotlight Beams (Zero Blur Lag) */}
+          {introStage === 'dealing' && (
             <div
-              className="absolute inset-0 z-0 grid grid-cols-5 pointer-events-none"
+              className="absolute inset-0 z-0 grid grid-cols-5 pointer-events-none overflow-hidden"
               style={{ columnGap: '2.02%' }}
               aria-hidden="true"
             >
               {[0, 1, 2, 3, 4].map((colIdx) => {
-                const colComplete = introDealtCount >= (colIdx + 1) * 4;
-                const isEmerald = colIdx === 0 || colIdx === 1 || colIdx === 2;
+                const isEmerald = colIdx < 3;
                 return (
                   <div
                     key={colIdx}
-                    className={`w-full h-full rounded-sm transition-opacity duration-300 ${
-                      colComplete ? 'opacity-0' : 'opacity-100 animate-sa-beam-pulse'
-                    }`}
+                    className="w-full h-full rounded-sm animate-sa-intro-beam-col"
                     style={{
-                      animationDelay: `${colIdx * 0.1}s`,
+                      animationDelay: `${110 + colIdx * 115}ms`,
                       background: isEmerald
-                        ? 'linear-gradient(180deg, rgba(134,239,172,0.58) 0%, rgba(250,204,21,0.34) 48%, rgba(16,185,129,0.12) 85%, transparent 100%)'
-                        : 'linear-gradient(180deg, rgba(254,240,138,0.68) 0%, rgba(250,204,21,0.42) 45%, rgba(245,158,11,0.12) 85%, transparent 100%)',
-                      filter: 'blur(4px)',
+                        ? 'radial-gradient(ellipse 85% 95% at 50% 25%, rgba(167,243,208,0.68) 0%, rgba(250,204,21,0.34) 44%, rgba(16,185,129,0.08) 78%, transparent 100%)'
+                        : 'radial-gradient(ellipse 85% 95% at 50% 25%, rgba(254,249,195,0.78) 0%, rgba(250,204,21,0.42) 44%, rgba(245,158,11,0.08) 78%, transparent 100%)',
                     }}
                   />
                 );
               })}
+            </div>
+          )}
+
+          {/* Grand Luxury Diagonal Gold Sheen sweeping once across the completed 5x4 board */}
+          {introStage === 'dealing' && (
+            <div
+              className="absolute inset-0 z-30 pointer-events-none overflow-hidden"
+              aria-hidden="true"
+            >
+              <div
+                className="absolute inset-y-0 left-0 w-[44%] animate-sa-intro-board-sheen"
+                style={{
+                  animationDelay: '960ms',
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(254,249,195,0.22) 25%, rgba(255,255,255,0.72) 50%, rgba(250,204,21,0.25) 75%, transparent 100%)',
+                }}
+              />
             </div>
           )}
 
@@ -1120,6 +1182,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
             const formattedGiantWin = Number.isInteger(shownWinValue)
               ? String(shownWinValue)
               : shownWinValue.toFixed(0);
+            const isIntroBoard = !hasSpun && introStage !== 'none';
 
             return (
               <>
@@ -1137,21 +1200,21 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                       const isWild =
                         cell.symbolId === 'joker_small' || cell.symbolId === 'joker_big';
                       const colSpinning = spinningCols[cIdx];
-                      const introDealOrder = cIdx * 4 + rIdx;
-                      const isDealtInIntro = !introActive || introDealOrder < introDealtCount;
-
-                      if (!isDealtInIntro) {
-                        return <div key={`intro-empty-${rIdx}-${cIdx}`} className="w-full h-full" />;
-                      }
+                      const dealDelayMs = 210 + cIdx * 115 + rIdx * 38;
 
                       return (
                         <div
                           key={`${rIdx}-${cIdx}-${cell.uid}`}
-                          className={`w-full h-full rounded-[3px] relative overflow-hidden shadow-sm transition-all duration-150 ${
-                            introActive
-                              ? 'animate-sa-intro-deal shadow-[0_0_18px_rgba(254,240,138,0.65)]'
+                          style={
+                            isIntroBoard
+                              ? { animationDelay: `${dealDelayMs}ms` }
+                              : undefined
+                          }
+                          className={`w-full h-full rounded-[3px] relative overflow-hidden shadow-sm ${
+                            isIntroBoard
+                              ? 'animate-sa-intro-deal-hq'
                               : colSpinning
-                              ? 'translate-y-1 opacity-75 scale-95 blur-[0.5px]'
+                              ? 'transition-all duration-150 translate-y-1 opacity-75 scale-95'
                               : cell.justTransformed
                               ? 'animate-sa-card-flip'
                               : 'animate-sa-card-drop'
@@ -1165,7 +1228,16 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                               : ''
                           }`}
                         >
-                          {(isGolden || isWin || cell.justTransformed || introActive) && (
+                          {/* Crisp Gold Landing Rim Flash Per Card During Intro Deal */}
+                          {introStage === 'dealing' && (
+                            <div
+                              className="absolute inset-0 z-20 rounded-[3px] border-2 border-[#FEF08A] bg-gradient-to-b from-white/55 via-amber-200/20 to-transparent pointer-events-none animate-sa-intro-card-glow"
+                              style={{ animationDelay: `${dealDelayMs}ms` }}
+                              aria-hidden="true"
+                            />
+                          )}
+
+                          {(isGolden || isWin || cell.justTransformed) && (
                             <div
                               className="absolute inset-0 z-10 w-1/3 bg-gradient-to-r from-transparent via-white/65 to-transparent animate-jaya-shimmer pointer-events-none"
                               aria-hidden="true"
@@ -1477,62 +1549,26 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         </div>
       )}
 
-      {/* Left JILI Sidebar Drawer */}
-      {drawerOpen && (
-        <>
-          <div className="absolute inset-y-0 left-0 z-40 w-[80px] bg-black/82 backdrop-blur-xs border-r border-amber-400/25 flex flex-col items-center py-3 px-1 justify-between">
-            <div className="w-full flex flex-col items-center gap-1.5">
-              <span className="font-display font-black text-base tracking-wide bg-gradient-to-b from-[#FEF08A] via-[#F59E0B] to-[#D97706] bg-clip-text text-transparent drop-shadow">
-                JILI
-              </span>
-
-              {(
-                [
-                  { id: 'backpack', label: 'Backpack', icon: Briefcase, color: 'text-amber-300' },
-                  { id: 'mission', label: 'Mission', icon: CheckSquare, color: 'text-lime-300' },
-                  { id: 'winmore', label: 'WIN MORE', icon: Gift, color: 'text-rose-400' },
-                  { id: 'tournament', label: 'Tournament', icon: Trophy, color: 'text-yellow-300' },
-                  { id: 'highlights', label: 'HIGHLIGHTS', icon: Sparkles, color: 'text-amber-200' },
-                  { id: 'bell', label: 'JILI Bell', icon: Bell, color: 'text-amber-400' },
-                ] as const
-              ).map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      playSuperAceSfx('button');
-                      setActivePanel(item.id);
-                      setDrawerOpen(false);
-                    }}
-                    className="w-full py-1 rounded-lg hover:bg-white/10 flex flex-col items-center gap-0.5 transition-colors"
-                  >
-                    <div className="w-9 h-9 rounded-full bg-black/75 border border-amber-400/35 flex items-center justify-center shadow-inner">
-                      <Icon className={`w-4 h-4 ${item.color}`} />
-                    </div>
-                    <span className="text-[9px] font-bold text-amber-100 leading-tight text-center tracking-tight">
-                      {item.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              playSuperAceSfx('button');
-              setDrawerOpen(false);
-            }}
-            aria-label="Close JILI drawer"
-            className="absolute left-[80px] top-[12%] z-40 w-6 h-12 rounded-r-lg bg-gradient-to-b from-[#5A3E1B] to-[#3B250C] border border-amber-400/75 flex items-center justify-center text-amber-200 shadow-lg hover:brightness-110"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-        </>
-      )}
+      {/* Authentic Left JILI Sidebar Drawer & All 6 Interactive Panels (Backpack, Mission, Win More, Tournament, Highlights, JILI Bell) */}
+      <SuperAceJiliSidebar
+        language={language}
+        drawerOpen={drawerOpen}
+        activePanel={activePanel}
+        totalBet={totalBet}
+        spinCount={spinCount}
+        comboHits={comboHits}
+        playerLevel={playerLevel}
+        highlights={highlights}
+        onCloseDrawer={() => setDrawerOpen(false)}
+        onSelectPanel={(panel) => {
+          setActivePanel(panel);
+          if (panel === null) {
+            setDrawerOpen(false);
+          }
+        }}
+        onAwardFreeSpins={(count) => setFreeSpinsLeft((s) => s + count)}
+        onAwardBalance={(amount) => onUpdateBalance(amount)}
+      />
 
       {/* BUY BONUS MODAL */}
       {showBuyBonus && (
@@ -1660,117 +1696,6 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         </div>
       )}
 
-      {/* SIDE DRAWER FEATURE MODAL */}
-      {activePanel && (
-        <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-xs rounded-2xl bg-[#1A1328] border border-amber-400/60 p-4 space-y-3 text-xs">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <span className="font-display font-bold text-sm text-amber-300 uppercase">
-                {activePanel}
-              </span>
-              <button
-                type="button"
-                onClick={() => setActivePanel(null)}
-                className="text-white/80"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {activePanel === 'mission' && (
-              <div className="space-y-2.5">
-                <div className="rounded-lg bg-white/5 border border-white/10 p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="font-bold text-amber-200">Spin 5 Rounds</div>
-                    <div className="text-[11px] text-slate-300 tabular-nums">
-                      Progress: {Math.min(5, spinCount)} / 5
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={spinCount < 5 || missionClaimed}
-                    onClick={() => {
-                      playSuperAceSfx('bigWin');
-                      onUpdateBalance(50);
-                      setMissionClaimed(true);
-                    }}
-                    className="px-2.5 py-1 rounded bg-emerald-500 text-white font-bold disabled:opacity-40"
-                  >
-                    {missionClaimed ? 'Claimed' : 'Claim ৳50'}
-                  </button>
-                </div>
-                <div className="rounded-lg bg-white/5 border border-white/10 p-2.5 flex items-center justify-between">
-                  <div>
-                    <div className="font-bold text-amber-200">Hit Cascade Combos</div>
-                    <div className="text-[11px] text-slate-300 tabular-nums">
-                      Combos Hit: {comboHits}
-                    </div>
-                  </div>
-                  <Flame className="w-4 h-4 text-orange-400" />
-                </div>
-              </div>
-            )}
-
-            {activePanel === 'backpack' && (
-              <div className="space-y-2 text-center py-1">
-                <p className="text-slate-200">
-                  {language === 'bn'
-                    ? 'আপনার ব্যাকপ্যাকে ১টি স্বাগত ফ্রি স্পিন কার্ড রয়েছে!'
-                    : 'You have 1 Welcome Free Spins Pass in your Backpack!'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSuperAceSfx('freeSpinTrigger');
-                    setFreeSpinsLeft((s) => s + 3);
-                    setActivePanel(null);
-                  }}
-                  className="w-full py-2 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 text-[#2B1204] font-bold"
-                >
-                  {language === 'bn' ? '+৩ ফ্রি স্পিন সক্রিয় করুন' : 'Activate +3 Free Spins'}
-                </button>
-              </div>
-            )}
-
-            {activePanel === 'highlights' && (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                {highlights.length === 0 ? (
-                  <p className="text-slate-400 text-center py-3">
-                    No big cascade wins logged yet in this session.
-                  </p>
-                ) : (
-                  highlights.map((h) => (
-                    <div
-                      key={h.id}
-                      className="rounded-lg bg-white/5 px-2.5 py-1.5 flex justify-between"
-                    >
-                      <span className="text-amber-300 font-bold">Combo ×{h.mult}</span>
-                      <span className="font-display font-bold text-emerald-400 tabular-nums">
-                        +৳{h.amount.toFixed(2)}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-
-            {(activePanel === 'winmore' ||
-              activePanel === 'tournament' ||
-              activePanel === 'bell') && (
-              <div className="space-y-2 text-slate-200 leading-relaxed">
-                <p>
-                  {activePanel === 'winmore' &&
-                    'Chain cascades to escalate the multiplier from ×1 up to ×5 (or ×10 in Free Game)!'}
-                  {activePanel === 'tournament' &&
-                    `Your Session Rank Score: ${(comboHits * 120 + spinCount * 15).toLocaleString()} pts`}
-                  {activePanel === 'bell' &&
-                    '3xBet × JILI SuperAce Event: Daily 12% deposit bonus & 10x puzzle multiplier rewards active.'}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 };

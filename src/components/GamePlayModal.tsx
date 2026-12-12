@@ -20,6 +20,8 @@ interface GamePlayModalProps {
   balance: number;
   onUpdateBalance: (delta: number) => void;
   onOpenDeposit: () => void;
+  onOpenPromotions?: () => void;
+  onSelectGame?: (game: GameItem) => void;
   onClose: () => void;
 }
 
@@ -29,6 +31,8 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
   balance,
   onUpdateBalance,
   onOpenDeposit,
+  onOpenPromotions,
+  onSelectGame,
   onClose,
 }) => {
   if (!game) return null;
@@ -92,6 +96,8 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
           balance={balance}
           onUpdateBalance={onUpdateBalance}
           onOpenDeposit={onOpenDeposit}
+          onOpenPromotions={onOpenPromotions}
+          onSelectGame={onSelectGame}
           onClose={onClose}
         />
       );

@@ -1037,6 +1037,11 @@ export default function App() {
           closeGamePage();
           openMemberView('deposit');
         }}
+        onOpenPromotions={() => {
+          closeGamePage();
+          openMemberView('promotions');
+        }}
+        onSelectGame={(nextGame) => openGamePage(nextGame)}
         onClose={closeGamePage}
       />
     );
