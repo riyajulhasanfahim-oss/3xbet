@@ -192,7 +192,7 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
     return (
       <main
         id="game-page"
-        className="flex-1 min-h-[calc(100vh-110px)] pb-16 bg-[#121024] text-white relative overflow-x-hidden flex flex-col items-center justify-start sm:py-4"
+        className="min-h-[100dvh] w-full bg-[#090814] text-white relative overflow-hidden flex flex-col items-center justify-center"
       >
         {renderGameView()}
       </main>
@@ -202,7 +202,7 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
   return (
     <main
       id="game-page"
-      className="flex-1 min-h-[calc(100vh-110px)] pb-20 text-white relative overflow-x-hidden flex flex-col"
+      className="min-h-[100dvh] w-full pb-6 text-white relative overflow-x-hidden flex flex-col"
       style={{
         backgroundColor: '#060A18',
         backgroundImage: `radial-gradient(circle at 50% 15%, ${game.accentFrom}40 0%, ${game.accentTo}25 45%, transparent 80%)`,

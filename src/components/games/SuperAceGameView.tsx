@@ -21,6 +21,7 @@ import {
 import { GameItem, Language } from '../../types/jaya9';
 import {
   playSuperAceSfx,
+  preloadSuperAceAudio,
   setSuperAceAudioState,
   speakSuperAceFemaleCallout,
   startSuperAceMusic,
@@ -402,6 +403,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   const freeSpinsRef = useRef(freeSpinsLeft);
   const turboRef = useRef(turbo);
   const animatedWinRef = useRef(0);
+  const winVoiceCounterRef = useRef(0);
   balanceRef.current = balance;
   autoplayRef.current = autoplay;
   freeSpinsRef.current = freeSpinsLeft;
@@ -421,7 +423,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
     setSuperAceAudioState(!musicOn, !sfxOn, !voiceOn);
     if (audioStarted) {
       if (musicOn) startSuperAceMusic();
-      else stopSuperAceMusic();
+      else stopSuperAceMusic(false);
     }
   }, [musicOn, sfxOn, voiceOn, audioStarted]);
 
@@ -470,9 +472,13 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
 
   useEffect(() => {
     unmountedRef.current = false;
+    setAudioStarted(true);
+    setSuperAceAudioState(false, false, false);
+    preloadSuperAceAudio();
+    startSuperAceMusic();
     return () => {
       unmountedRef.current = true;
-      stopSuperAceMusic();
+      stopSuperAceMusic(true);
       stopSuperAceVoice();
     };
   }, []);
@@ -519,19 +525,19 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
     playSuperAceSfx('spin');
 
     let currentGrid = createRandomGrid(isBuyBonus);
-    await waitMs(turboRef.current ? 120 : 220);
+    await waitMs(turboRef.current ? 95 : 175);
     if (unmountedRef.current) return;
 
     setGrid(currentGrid);
 
-    // Staggered 5-reel column stop animation
-    const colDelay = turboRef.current ? 45 : 85;
+    // Staggered 5-reel column stop animation & synced landing sound
+    const colDelay = turboRef.current ? 42 : 68;
     for (let c = 0; c < 5; c++) {
       await waitMs(colDelay);
       if (unmountedRef.current) return;
       const colHasScatter = currentGrid.some((row) => row[c].symbolId === 'scatter');
-      playSuperAceSfx(colHasScatter ? 'scatterLand' : 'reelStop', c);
       setSpinningCols((prev) => prev.map((val, idx) => (idx <= c ? false : val)));
+      playSuperAceSfx(colHasScatter ? 'scatterLand' : 'reelStop', c);
     }
 
     setSpinning(false);
@@ -579,26 +585,29 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
       playSuperAceSfx('lightningStrike');
       playSuperAceSfx(isBigHit ? 'bigWin' : 'cascadeWin', step);
 
-      // Expressive female enthusiastic casino callout
-      const spokenWin = Number.isInteger(accumulatedWin)
-        ? String(accumulatedWin)
-        : accumulatedWin.toFixed(0);
-      if (tierLabel) {
-        const hypeWord =
-          tierLabel === 'SUPER WIN!'
-            ? 'Jackpot!'
-            : tierLabel === 'MEGA WIN!'
-            ? 'Incredible!'
-            : 'Congratulations!';
-        speakSuperAceFemaleCallout(`${tierLabel.replace('!', '')}! ${spokenWin}! ${hypeWord}`);
-      } else if (step === 0) {
-        speakSuperAceFemaleCallout(`Yes! Combo 1! ${spokenWin}!`);
-      } else if (step === 1) {
-        speakSuperAceFemaleCallout(`Awesome! Combo 2! ${spokenWin}!`);
-      } else if (step === 2) {
-        speakSuperAceFemaleCallout(`Fantastic! Combo 3! ${spokenWin}!`);
-      } else {
-        speakSuperAceFemaleCallout(`Unbelievable! Combo ${step + 1}! ${spokenWin}!`);
+      // Expressive female casino callout — speak only once every 5 wins
+      winVoiceCounterRef.current += 1;
+      if (winVoiceCounterRef.current % 5 === 0) {
+        const spokenWin = Number.isInteger(accumulatedWin)
+          ? String(accumulatedWin)
+          : accumulatedWin.toFixed(0);
+        if (tierLabel) {
+          const hypeWord =
+            tierLabel === 'SUPER WIN!'
+              ? 'Jackpot!'
+              : tierLabel === 'MEGA WIN!'
+              ? 'Incredible!'
+              : 'Congratulations!';
+          speakSuperAceFemaleCallout(`${tierLabel.replace('!', '')}! ${spokenWin}! ${hypeWord}`);
+        } else if (step === 0) {
+          speakSuperAceFemaleCallout(`Yes! Combo 1! ${spokenWin}!`);
+        } else if (step === 1) {
+          speakSuperAceFemaleCallout(`Awesome! Combo 2! ${spokenWin}!`);
+        } else if (step === 2) {
+          speakSuperAceFemaleCallout(`Fantastic! Combo 3! ${spokenWin}!`);
+        } else {
+          speakSuperAceFemaleCallout(`Unbelievable! Combo ${step + 1}! ${spokenWin}!`);
+        }
       }
 
       setLiveTip(
@@ -661,6 +670,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
 
       currentGrid = nextGrid;
       setGrid(currentGrid);
+      playSuperAceSfx('cardDrop');
       step++;
       await waitMs(turboRef.current ? 220 : 380);
     }
@@ -694,6 +704,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
       const bonusSpins = isBuyBonus || freeSpinsRef.current === 0 ? 10 : 5;
       setFreeSpinsLeft((s) => s + bonusSpins);
       playSuperAceSfx('freeSpinTrigger');
+      winVoiceCounterRef.current = 0;
       speakSuperAceFemaleCallout(`Free game! ${bonusSpins} free spins!`);
       setLiveTip(
         language === 'bn'
@@ -734,7 +745,8 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   return (
     <div
       onPointerDown={ensureMusicStarted}
-      className={`w-full max-w-[430px] mx-auto relative overflow-hidden sm:rounded-2xl sm:border bg-[#121024] select-none aspect-[45/88] transition-all duration-300 ${
+      style={{ width: 'min(100vw, 430px, calc(100dvh * 45 / 88))' }}
+      className={`mx-auto relative overflow-hidden sm:rounded-2xl sm:border bg-[#121024] select-none aspect-[45/88] transition-all duration-300 ${
         isCelebrating
           ? 'sm:border-yellow-300 shadow-[0_0_65px_rgba(250,204,21,0.75)]'
           : freeSpinsLeft > 0
@@ -983,8 +995,12 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                         <div
                           key={`${rIdx}-${cIdx}-${cell.uid}`}
                           className={`w-full h-full rounded-[3px] relative overflow-hidden shadow-sm transition-all duration-150 ${
-                            colSpinning ? 'translate-y-1 opacity-75 scale-95 blur-[0.5px]' : ''
-                          } ${cell.justTransformed ? 'animate-sa-card-flip' : ''} ${
+                            colSpinning
+                              ? 'translate-y-1 opacity-75 scale-95 blur-[0.5px]'
+                              : cell.justTransformed
+                              ? 'animate-sa-card-flip'
+                              : 'animate-sa-card-drop'
+                          } ${
                             isWin
                               ? 'z-10 ring-2 ring-yellow-200 brightness-115 scale-[1.04] shadow-[0_0_24px_rgba(255,255,255,0.95),0_0_32px_rgba(250,204,21,0.9)]'
                               : anyWinningCell

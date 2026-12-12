@@ -1026,6 +1026,22 @@ export default function App() {
     );
   }
 
+  if (selectedGame) {
+    return (
+      <GamePlayModal
+        game={selectedGame}
+        language={language}
+        balance={demoBalance}
+        onUpdateBalance={handleUpdateBalance}
+        onOpenDeposit={() => {
+          closeGamePage();
+          openMemberView('deposit');
+        }}
+        onClose={closeGamePage}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F4F5F7] text-[#1E2235]">
       {/* Dismissible Top App Download Bar matching Screenshot 1 */}
@@ -1359,18 +1375,6 @@ export default function App() {
           }}
           onOpenChat={() => setChatOpenSignal((n) => n + 1)}
           onBack={closeSharePage}
-        />
-      ) : selectedGame ? (
-        <GamePlayModal
-          game={selectedGame}
-          language={language}
-          balance={demoBalance}
-          onUpdateBalance={handleUpdateBalance}
-          onOpenDeposit={() => {
-            closeGamePage();
-            openMemberView('deposit');
-          }}
-          onClose={closeGamePage}
         />
       ) : session && activeMemberView === 'profile' ? (
         <MemberProfileView

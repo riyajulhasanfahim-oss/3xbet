@@ -1,5 +1,9 @@
-// JILI Super Ace Web Audio Synthesizer:
-// Continuous upbeat Casino Swing-Jazz background music loop + authentic slot & card SFX
+// JILI Super Ace Audio Engine:
+// Single gapless Super Ace BGM loop + real extracted Spin Hit & Card Land WAV SFX + female voice callouts
+
+const SUPER_ACE_BGM_WAV = '/assets/audio/super_ace_bgm.wav';
+const SUPER_ACE_SPIN_HIT_WAV = '/assets/audio/super_ace_spin_hit.wav';
+const SUPER_ACE_CARD_LAND_WAV = '/assets/audio/super_ace_card_land.wav';
 
 let saAudioCtx: AudioContext | null = null;
 let musicMasterGain: GainNode | null = null;
@@ -7,17 +11,20 @@ let sfxMasterGain: GainNode | null = null;
 let sfxEchoInput: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 
-let schedulerTimer: number | null = null;
-let isMusicPlaying = false;
+let bgmBuffer: AudioBuffer | null = null;
+let spinHitBuffer: AudioBuffer | null = null;
+let cardLandBuffer: AudioBuffer | null = null;
+
+let bgmLoadPromise: Promise<AudioBuffer | null> | null = null;
+let sfxPreloadPromise: Promise<void> | null = null;
+let activeBgmSource: AudioBufferSourceNode | null = null;
+
+let isMusicDesired = false;
 let isMusicMuted = false;
 let isSfxMuted = false;
-let nextStepTime = 0;
-let currentStep = 0;
+let isVoiceMuted = false;
 
-// 124 BPM swing-jazz groove: 16th-note step = ~120.9ms
-const TEMPO_BPM = 124;
-const SIXTEENTH_SEC = 60 / TEMPO_BPM / 4;
-const TOTAL_STEPS = 64; // 4 bars of 16 sixteenth notes
+const BGM_BASE_GAIN = 0.42;
 
 function ensureAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -29,24 +36,25 @@ function ensureAudioContext(): AudioContext | null {
 
     if (!saAudioCtx) {
       saAudioCtx = new Ctx();
+
       musicMasterGain = saAudioCtx.createGain();
-      musicMasterGain.gain.value = isMusicMuted ? 0 : 0.22;
+      musicMasterGain.gain.value = isMusicMuted ? 0 : BGM_BASE_GAIN;
       musicMasterGain.connect(saAudioCtx.destination);
 
       sfxMasterGain = saAudioCtx.createGain();
-      sfxMasterGain.gain.value = isSfxMuted ? 0 : 0.48;
+      sfxMasterGain.gain.value = isSfxMuted ? 0 : 0.72;
       sfxMasterGain.connect(saAudioCtx.destination);
 
       // Stereo-style casino hall delay/echo loop for win chimes & fanfare
       const delay = saAudioCtx.createDelay(0.5);
       delay.delayTime.value = 0.145;
       const feedback = saAudioCtx.createGain();
-      feedback.gain.value = 0.26;
+      feedback.gain.value = 0.24;
       const wetFilter = saAudioCtx.createBiquadFilter();
       wetFilter.type = 'highpass';
-      wetFilter.frequency.value = 700;
+      wetFilter.frequency.value = 720;
       const wetGain = saAudioCtx.createGain();
-      wetGain.gain.value = 0.28;
+      wetGain.gain.value = 0.26;
 
       sfxEchoInput = saAudioCtx.createGain();
       sfxEchoInput.gain.value = 1;
@@ -58,7 +66,7 @@ function ensureAudioContext(): AudioContext | null {
       wetFilter.connect(wetGain);
       wetGain.connect(sfxMasterGain);
 
-      // Pre-build short white noise buffer for swing hi-hat, brush snare, & lightning crackle
+      // Pre-build short white noise buffer for lightning crackle
       const bufferSize = Math.floor(saAudioCtx.sampleRate * 0.35);
       noiseBuffer = saAudioCtx.createBuffer(1, bufferSize, saAudioCtx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
@@ -77,279 +85,109 @@ function ensureAudioContext(): AudioContext | null {
   }
 }
 
-// MIDI note helper
-function midiToFreq(midi: number): number {
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
-
-// Walking upright/synth jazz bass pattern across 4 bars (Cm7 -> Fm7 -> Ab7 -> G7)
-// Values are MIDI notes (or null for rest)
-const BASS_PATTERN: Array<number | null> = [
-  // Bar 1: Cm7 (C2, G2, Eb2, G2)
-  36, null, null, null, 43, null, null, 46, 39, null, null, null, 43, null, 46, null,
-  // Bar 2: Fm7 (F2, C3, Ab2, C3)
-  41, null, null, null, 48, null, null, 46, 44, null, null, null, 48, null, 44, null,
-  // Bar 3: Ab7 -> Eb (Ab2, Eb3, C3, Bb2)
-  44, null, null, null, 51, null, null, 48, 43, null, null, null, 46, null, 44, null,
-  // Bar 4: G7alt turnaround (G2, B2, D3, F2)
-  43, null, null, null, 47, null, null, 50, 41, null, null, 43, 47, null, 43, null,
-];
-
-// Jazz piano/organ chord stabs (steps on off-beats and swing accents)
-const CHORD_VOICINGS: Record<number, number[]> = {
-  0: [60, 63, 67, 70], // Cm7
-  6: [60, 63, 67, 70],
-  10: [60, 63, 67, 70],
-  16: [65, 68, 72, 75], // Fm7
-  22: [65, 68, 72, 75],
-  26: [65, 68, 72, 75],
-  32: [68, 72, 75, 78], // Ab7
-  38: [63, 67, 70, 74], // EbMaj7
-  42: [63, 67, 70, 74],
-  48: [67, 71, 74, 77], // G7
-  54: [67, 71, 74, 77],
-  60: [67, 71, 75, 77], // G7#5
-};
-
-// Catchy casino big-band brass melody hook
-const BRASS_MELODY: Record<number, { midi: number; dur: number }> = {
-  0: { midi: 72, dur: 0.16 }, // C5
-  3: { midi: 75, dur: 0.14 }, // Eb5
-  6: { midi: 79, dur: 0.2 }, // G5
-  10: { midi: 78, dur: 0.14 }, // Gb5 (blue note!)
-  12: { midi: 75, dur: 0.22 }, // Eb5
-
-  16: { midi: 77, dur: 0.16 }, // F5
-  19: { midi: 80, dur: 0.14 }, // Ab5
-  22: { midi: 79, dur: 0.24 }, // G5
-  28: { midi: 75, dur: 0.14 }, // Eb5
-
-  32: { midi: 80, dur: 0.16 }, // Ab5
-  35: { midi: 79, dur: 0.14 }, // G5
-  38: { midi: 75, dur: 0.2 }, // Eb5
-  42: { midi: 74, dur: 0.14 }, // D5
-
-  48: { midi: 79, dur: 0.18 }, // G5
-  52: { midi: 77, dur: 0.14 }, // F5
-  55: { midi: 75, dur: 0.14 }, // Eb5
-  58: { midi: 74, dur: 0.16 }, // D5
-  61: { midi: 71, dur: 0.2 }, // B4
-};
-
-function scheduleKick(ctx: AudioContext, time: number) {
-  if (!musicMasterGain) return;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(115, time);
-  osc.frequency.exponentialRampToValueAtTime(42, time + 0.09);
-
-  gain.gain.setValueAtTime(0.32, time);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
-
-  osc.connect(gain);
-  gain.connect(musicMasterGain);
-  osc.start(time);
-  osc.stop(time + 0.13);
-}
-
-function scheduleBrushSnare(ctx: AudioContext, time: number) {
-  if (!musicMasterGain || !noiseBuffer) return;
-  const src = ctx.createBufferSource();
-  src.buffer = noiseBuffer;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.value = 2600;
-  filter.Q.value = 0.9;
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.11, time);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.08);
-
-  src.connect(filter);
-  filter.connect(gain);
-  gain.connect(musicMasterGain);
-  src.start(time);
-  src.stop(time + 0.09);
-}
-
-function scheduleRideHat(ctx: AudioContext, time: number, accent: boolean) {
-  if (!musicMasterGain || !noiseBuffer) return;
-  const src = ctx.createBufferSource();
-  src.buffer = noiseBuffer;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'highpass';
-  filter.frequency.value = 6500;
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(accent ? 0.065 : 0.032, time);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + (accent ? 0.07 : 0.04));
-
-  src.connect(filter);
-  filter.connect(gain);
-  gain.connect(musicMasterGain);
-  src.start(time);
-  src.stop(time + 0.08);
-}
-
-function scheduleBass(ctx: AudioContext, time: number, midi: number) {
-  if (!musicMasterGain) return;
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(midiToFreq(midi), time);
-
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(480, time);
-
-  gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(0.26, time + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(musicMasterGain);
-  osc.start(time);
-  osc.stop(time + 0.26);
-}
-
-function scheduleChord(ctx: AudioContext, time: number, notes: number[]) {
-  if (!musicMasterGain) return;
-  notes.forEach((midi) => {
-    if (!musicMasterGain) return;
-    const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(midiToFreq(midi), time);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1600, time);
-
-    gain.gain.setValueAtTime(0.001, time);
-    gain.gain.linearRampToValueAtTime(0.032, time + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.14);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(musicMasterGain);
-    osc.start(time);
-    osc.stop(time + 0.16);
-  });
-}
-
-function scheduleBrass(ctx: AudioContext, time: number, midi: number, dur: number) {
-  if (!musicMasterGain) return;
-  const osc = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
-  const gain = ctx.createGain();
-
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(midiToFreq(midi), time);
-
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(950, time);
-  filter.frequency.exponentialRampToValueAtTime(2400, time + 0.04);
-  filter.frequency.exponentialRampToValueAtTime(1100, time + dur);
-
-  gain.gain.setValueAtTime(0.001, time);
-  gain.gain.linearRampToValueAtTime(0.075, time + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
-
-  osc.connect(filter);
-  filter.connect(gain);
-  gain.connect(musicMasterGain);
-  osc.start(time);
-  osc.stop(time + dur + 0.02);
-}
-
-function scheduleStep(ctx: AudioContext, stepIdx: number, stepTime: number) {
-  // Add subtle swing push on odd 16th/8th offbeats
-  const isSwungOffbeat = stepIdx % 4 === 2 || stepIdx % 4 === 3;
-  const swungTime = stepTime + (isSwungOffbeat ? SIXTEENTH_SEC * 0.22 : 0);
-
-  const beatStep = stepIdx % 16;
-
-  // Kick on 1 & 3 (and syncopated pickup on step 14 of bar 2/4)
-  if (beatStep === 0 || beatStep === 8 || (stepIdx % 32 === 30)) {
-    scheduleKick(ctx, swungTime);
-  }
-
-  // Brush snare on 2 & 4
-  if (beatStep === 4 || beatStep === 12) {
-    scheduleBrushSnare(ctx, swungTime);
-  }
-
-  // Jazz ride cymbal pattern: 1, 2, 2-and, 3, 4, 4-and
-  if (beatStep === 0 || beatStep === 4 || beatStep === 7 || beatStep === 8 || beatStep === 12 || beatStep === 15) {
-    scheduleRideHat(ctx, swungTime, beatStep === 4 || beatStep === 12);
-  }
-
-  // Walking bass
-  const bassMidi = BASS_PATTERN[stepIdx];
-  if (bassMidi !== null && bassMidi !== undefined) {
-    scheduleBass(ctx, swungTime, bassMidi);
-  }
-
-  // Piano/Organ comping chords
-  const chordNotes = CHORD_VOICINGS[stepIdx];
-  if (chordNotes) {
-    scheduleChord(ctx, swungTime, chordNotes);
-  }
-
-  // Brass melody
-  const melody = BRASS_MELODY[stepIdx];
-  if (melody) {
-    scheduleBrass(ctx, swungTime, melody.midi, melody.dur);
+async function fetchDecodeAudio(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const arr = await res.arrayBuffer();
+    return await ctx.decodeAudioData(arr);
+  } catch {
+    return null;
   }
 }
 
-function runScheduler() {
-  if (!isMusicPlaying) return;
+function loadBgmBuffer(ctx: AudioContext): Promise<AudioBuffer | null> {
+  if (bgmBuffer) return Promise.resolve(bgmBuffer);
+  if (!bgmLoadPromise) {
+    bgmLoadPromise = fetchDecodeAudio(ctx, SUPER_ACE_BGM_WAV).then((buf) => {
+      if (buf) bgmBuffer = buf;
+      bgmLoadPromise = null;
+      return buf;
+    });
+  }
+  return bgmLoadPromise;
+}
+
+export function preloadSuperAceAudio(): void {
   const ctx = ensureAudioContext();
   if (!ctx) return;
-
-  const lookaheadSec = 0.14;
-  while (nextStepTime < ctx.currentTime + lookaheadSec) {
-    scheduleStep(ctx, currentStep, nextStepTime);
-    nextStepTime += SIXTEENTH_SEC;
-    currentStep = (currentStep + 1) % TOTAL_STEPS;
+  void loadBgmBuffer(ctx);
+  if (!sfxPreloadPromise) {
+    sfxPreloadPromise = Promise.all([
+      fetchDecodeAudio(ctx, SUPER_ACE_SPIN_HIT_WAV).then((buf) => {
+        if (buf) spinHitBuffer = buf;
+      }),
+      fetchDecodeAudio(ctx, SUPER_ACE_CARD_LAND_WAV).then((buf) => {
+        if (buf) cardLandBuffer = buf;
+      }),
+    ]).then(() => undefined);
   }
+}
+
+function stopCurrentBgmSource(): void {
+  if (!activeBgmSource) return;
+  try {
+    activeBgmSource.onended = null;
+    activeBgmSource.stop();
+    activeBgmSource.disconnect();
+  } catch {
+    // ignore already-stopped node
+  }
+  activeBgmSource = null;
+}
+
+function duckBgmTemporarily(ms = 900): void {
+  if (!saAudioCtx || !musicMasterGain || isMusicMuted) return;
+  const now = saAudioCtx.currentTime;
+  musicMasterGain.gain.cancelScheduledValues(now);
+  musicMasterGain.gain.setTargetAtTime(BGM_BASE_GAIN * 0.45, now, 0.04);
+  musicMasterGain.gain.setTargetAtTime(BGM_BASE_GAIN, now + ms / 1000, 0.18);
 }
 
 export function startSuperAceMusic(): void {
   const ctx = ensureAudioContext();
-  if (!ctx) return;
+  if (!ctx || !musicMasterGain) return;
 
-  if (musicMasterGain) {
-    musicMasterGain.gain.setTargetAtTime(isMusicMuted ? 0 : 0.22, ctx.currentTime, 0.08);
+  isMusicDesired = true;
+  preloadSuperAceAudio();
+
+  musicMasterGain.gain.setTargetAtTime(
+    isMusicMuted ? 0 : BGM_BASE_GAIN,
+    ctx.currentTime,
+    0.05
+  );
+
+  if (isMusicMuted) {
+    stopCurrentBgmSource();
+    return;
   }
 
-  if (isMusicPlaying) return;
-  isMusicPlaying = true;
-  currentStep = 0;
-  nextStepTime = ctx.currentTime + 0.06;
+  // Strictly enforce ONE single BGM loop instance
+  if (activeBgmSource) return;
 
-  if (schedulerTimer !== null) {
-    window.clearInterval(schedulerTimer);
-  }
-  schedulerTimer = window.setInterval(runScheduler, 35);
+  void loadBgmBuffer(ctx).then((buf) => {
+    if (!buf || !saAudioCtx || !musicMasterGain) return;
+    if (!isMusicDesired || isMusicMuted) return;
+    if (activeBgmSource) return;
+
+    const src = saAudioCtx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(musicMasterGain);
+    src.onended = () => {
+      if (activeBgmSource === src) {
+        activeBgmSource = null;
+      }
+    };
+    src.start(0);
+    activeBgmSource = src;
+  });
 }
 
-export function stopSuperAceMusic(): void {
-  isMusicPlaying = false;
-  if (schedulerTimer !== null) {
-    window.clearInterval(schedulerTimer);
-    schedulerTimer = null;
-  }
+export function stopSuperAceMusic(_resetTime = true): void {
+  isMusicDesired = false;
+  stopCurrentBgmSource();
 }
-
-let isVoiceMuted = false;
 
 export function setSuperAceAudioState(
   musicMuted: boolean,
@@ -359,6 +197,9 @@ export function setSuperAceAudioState(
   isMusicMuted = musicMuted;
   isSfxMuted = sfxMuted;
   isVoiceMuted = voiceMuted;
+  if (musicMuted) {
+    stopCurrentBgmSource();
+  }
   if (isVoiceMuted && typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
@@ -368,10 +209,14 @@ export function setSuperAceAudioState(
   }
   if (saAudioCtx) {
     if (musicMasterGain) {
-      musicMasterGain.gain.setTargetAtTime(musicMuted ? 0 : 0.22, saAudioCtx.currentTime, 0.06);
+      musicMasterGain.gain.setTargetAtTime(
+        musicMuted ? 0 : BGM_BASE_GAIN,
+        saAudioCtx.currentTime,
+        0.05
+      );
     }
     if (sfxMasterGain) {
-      sfxMasterGain.gain.setTargetAtTime(sfxMuted ? 0 : 0.45, saAudioCtx.currentTime, 0.04);
+      sfxMasterGain.gain.setTargetAtTime(sfxMuted ? 0 : 0.72, saAudioCtx.currentTime, 0.04);
     }
   }
 }
@@ -388,6 +233,8 @@ export function stopSuperAceVoice(): void {
 export function speakSuperAceFemaleCallout(text: string): void {
   if (isVoiceMuted || isSfxMuted) return;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+
+  duckBgmTemporarily(1100);
 
   try {
     const synth = window.speechSynthesis;
@@ -420,6 +267,7 @@ export type SuperAceSfxType =
   | 'button'
   | 'spin'
   | 'reelStop'
+  | 'cardDrop'
   | 'lightningStrike'
   | 'cascadeWin'
   | 'coinTick'
@@ -428,6 +276,23 @@ export type SuperAceSfxType =
   | 'scatterLand'
   | 'freeSpinTrigger'
   | 'bigWin';
+
+function playSampleBuffer(
+  ctx: AudioContext,
+  buf: AudioBuffer,
+  gainAmount = 1.0,
+  playbackRate = 1.0
+) {
+  if (!sfxMasterGain) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = playbackRate;
+  const g = ctx.createGain();
+  g.gain.value = gainAmount;
+  src.connect(g);
+  g.connect(sfxMasterGain);
+  src.start(0);
+}
 
 export function playSuperAceSfx(type: SuperAceSfxType, comboStep = 0): void {
   if (isSfxMuted) return;
@@ -485,17 +350,35 @@ export function playSuperAceSfx(type: SuperAceSfxType, comboStep = 0): void {
 
   switch (type) {
     case 'button':
-      tone(960, 1340, 0.055, 0, 'sine', 0.17);
+      tone(960, 1340, 0.055, 0, 'sine', 0.16);
       break;
 
     case 'spin':
-      for (let i = 0; i < 5; i++) {
-        tone(340 + i * 55, 220 + i * 30, 0.055, i * 0.045, 'triangle', 0.18);
+      // Instant Spin Hit ("মারার আওয়াজ") using real extracted Super Ace spin click
+      if (spinHitBuffer) {
+        playSampleBuffer(ctx, spinHitBuffer, 0.95, 1.0);
+      } else {
+        tone(520, 170, 0.085, 0, 'triangle', 0.3);
+        tone(1120, 740, 0.05, 0.045, 'sine', 0.22);
       }
       break;
 
     case 'reelStop':
-      tone(250 + comboStep * 32, 130, 0.075, 0, 'triangle', 0.23);
+      // Instant Column/Card Landing ("ঢুকার আওয়াজ") synced 1:1 with each stopping reel
+      if (cardLandBuffer) {
+        playSampleBuffer(ctx, cardLandBuffer, 0.92, 0.95 + comboStep * 0.025);
+      } else {
+        tone(250 + comboStep * 32, 130, 0.075, 0, 'triangle', 0.25);
+      }
+      break;
+
+    case 'cardDrop':
+      // Cascade replacement cards dropping in ("ঢুকার আওয়াজ")
+      if (cardLandBuffer) {
+        playSampleBuffer(ctx, cardLandBuffer, 0.78, 1.04);
+      } else {
+        tone(310, 140, 0.07, 0, 'triangle', 0.22);
+      }
       break;
 
     case 'lightningStrike':
