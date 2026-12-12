@@ -192,7 +192,7 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
     return (
       <main
         id="game-page"
-        className="min-h-[100dvh] w-full bg-[#090814] text-white relative overflow-hidden flex flex-col items-center justify-center"
+        className="fixed inset-0 z-50 w-screen h-[100dvh] bg-[#080712] text-white overflow-hidden flex items-center justify-center"
       >
         {renderGameView()}
       </main>

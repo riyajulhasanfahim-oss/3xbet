@@ -8,7 +8,9 @@ import {
   Crown,
   Flame,
   Gift,
+  Maximize2,
   Mic,
+  Minimize2,
   Music,
   Settings,
   Sparkles,
@@ -69,6 +71,7 @@ type DrawerPanelId =
   | null;
 
 const SUPER_ACE_IMAGE = '/assets/aistudio/Screenshot_20261212-095022_0c43604e.png';
+const SUPER_ACE_INTRO_BEAMS_IMAGE = '/assets/aistudio/Screenshot_20261212-120506_8bcea960.png';
 
 // Exact 720x1600 pixel coordinates of each real card tile in the uploaded screenshot
 const CARD_SPRITE_POS: Record<
@@ -346,6 +349,9 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   onClose,
 }) => {
   const [hasSpun, setHasSpun] = useState(false);
+  const [introActive, setIntroActive] = useState(true);
+  const [introDealtCount, setIntroDealtCount] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [grid, setGrid] = useState<GridCell[][]>(createShowcaseGrid);
   const [spinningCols, setSpinningCols] = useState<boolean[]>([
     false,
@@ -404,10 +410,37 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   const turboRef = useRef(turbo);
   const animatedWinRef = useRef(0);
   const winVoiceCounterRef = useRef(0);
+  const introTimersRef = useRef<number[]>([]);
   balanceRef.current = balance;
   autoplayRef.current = autoplay;
   freeSpinsRef.current = freeSpinsLeft;
   turboRef.current = turbo;
+
+  const clearIntroTimers = useCallback(() => {
+    introTimersRef.current.forEach((id) => window.clearTimeout(id));
+    introTimersRef.current = [];
+  }, []);
+
+  const toggleBrowserFullscreen = useCallback(() => {
+    if (typeof document === 'undefined') return;
+    try {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    } catch {
+      // ignore unsupported fullscreen requests
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
   const ensureMusicStarted = useCallback(() => {
     if (!audioStarted) {
@@ -476,12 +509,57 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
     setSuperAceAudioState(false, false, false);
     preloadSuperAceAudio();
     startSuperAceMusic();
+
+    // Authentic Super Ace entrance sequence:
+    // 0-340ms: Empty felt + Super Ace watermark + emerald/gold stage beams + entrance flourish
+    // 340-1180ms: Rapid 20-card column-by-column dealing from top card shoes with crisp audio
+    setIntroActive(true);
+    setIntroDealtCount(0);
+    clearIntroTimers();
+
+    const startFxTimer = window.setTimeout(() => {
+      if (!unmountedRef.current) {
+        playSuperAceSfx('introEntrance');
+      }
+    }, 55);
+    introTimersRef.current.push(startFxTimer);
+
+    const dealStartDelay = 340;
+    const cardStepMs = 42;
+    for (let i = 1; i <= 20; i++) {
+      const t = window.setTimeout(() => {
+        if (unmountedRef.current) return;
+        setIntroDealtCount(i);
+        const col = Math.floor((i - 1) / 4);
+        const row = (i - 1) % 4;
+        if (row === 0 || row === 2) {
+          playSuperAceSfx('introDealCard', col);
+        }
+      }, dealStartDelay + i * cardStepMs);
+      introTimersRef.current.push(t);
+    }
+
+    const finishSoundTimer = window.setTimeout(() => {
+      if (!unmountedRef.current) {
+        playSuperAceSfx('introFinish');
+      }
+    }, dealStartDelay + 20 * cardStepMs + 40);
+    introTimersRef.current.push(finishSoundTimer);
+
+    const finishIntroTimer = window.setTimeout(() => {
+      if (!unmountedRef.current) {
+        setIntroActive(false);
+      }
+    }, dealStartDelay + 20 * cardStepMs + 340);
+    introTimersRef.current.push(finishIntroTimer);
+
     return () => {
       unmountedRef.current = true;
+      clearIntroTimers();
       stopSuperAceMusic(true);
       stopSuperAceVoice();
     };
-  }, []);
+  }, [clearIntroTimers]);
 
   const bet = BET_LEVELS[betIdx];
   const buyBonusCost = bet * 25;
@@ -508,6 +586,11 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
       return;
     }
 
+    if (introActive) {
+      clearIntroTimers();
+      setIntroDealtCount(20);
+      setIntroActive(false);
+    }
     setHasSpun(true);
     setShowBetMenu(false);
     setShowBuyBonus(false);
@@ -745,13 +828,12 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
   return (
     <div
       onPointerDown={ensureMusicStarted}
-      style={{ width: 'min(100vw, 430px, calc(100dvh * 45 / 88))' }}
-      className={`mx-auto relative overflow-hidden sm:rounded-2xl sm:border bg-[#121024] select-none aspect-[45/88] transition-all duration-300 ${
+      className={`w-full h-[100dvh] sm:h-[100dvh] sm:w-auto sm:aspect-[45/88] mx-auto relative overflow-hidden bg-[#121024] select-none transition-all duration-300 ${
         isCelebrating
-          ? 'sm:border-yellow-300 shadow-[0_0_65px_rgba(250,204,21,0.75)]'
+          ? 'shadow-[0_0_65px_rgba(250,204,21,0.75)]'
           : freeSpinsLeft > 0
-          ? 'sm:border-emerald-400 shadow-[0_0_55px_rgba(16,185,129,0.55)]'
-          : 'sm:border-amber-500/35 shadow-[0_0_50px_rgba(0,0,0,0.9)]'
+          ? 'shadow-[0_0_55px_rgba(16,185,129,0.55)]'
+          : 'shadow-[0_0_50px_rgba(0,0,0,0.9)]'
       }`}
     >
       {/* Direct Uploaded Screenshot Image Canvas (cropped cleanly to y=56..1464) */}
@@ -766,6 +848,30 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         }}
       />
 
+      {/* Entrance Empty Felt + Super Ace Watermark + Emerald/Golden Stage Beams Overlay */}
+      {introActive && (
+        <img
+          src={SUPER_ACE_INTRO_BEAMS_IMAGE}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="absolute left-0 w-full max-w-none z-[15] pointer-events-none select-none"
+          style={{
+            height: '113.63636%',
+            top: '-3.97727%',
+            clipPath: 'inset(31.0% 0% 25.75% 0%)',
+          }}
+        />
+      )}
+
+      {/* Luminous White-Gold Reveal Flash Veil during Entrance (matches Screenshot 120439) */}
+      {introActive && (
+        <div
+          className="absolute inset-0 z-[25] pointer-events-none bg-gradient-to-b from-white/55 via-amber-100/45 to-white/30 animate-sa-intro-veil"
+          aria-hidden="true"
+        />
+      )}
+
       {/* Dynamic Cabinet Rim Lighting Overlay during Wins / Free Games */}
       {(isCelebrating || freeSpinsLeft > 0) && (
         <div
@@ -778,11 +884,12 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         />
       )}
 
-      {/* Discreet Top-Left Lobby Exit + Sound Toggle */}
+      {/* Discreet Top-Left Lobby Exit + Sound + Fullscreen Toggle */}
       <div className="absolute top-[1.2%] left-[2.2%] z-30 flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => {
+            clearIntroTimers();
             stopSuperAceMusic();
             stopSuperAceVoice();
             onClose();
@@ -805,6 +912,15 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
           className="w-7 h-7 rounded-lg bg-black/45 hover:bg-black/75 border border-white/15 flex items-center justify-center text-amber-200 transition-colors"
         >
           {musicOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={toggleBrowserFullscreen}
+          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+          title={language === 'bn' ? 'ফুল স্ক্রিন' : 'Full Screen'}
+          className="w-7 h-7 rounded-lg bg-black/45 hover:bg-black/75 border border-white/15 flex items-center justify-center text-amber-100 hover:text-white transition-colors"
+        >
+          {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
         </button>
         {freeSpinsLeft > 0 && (
           <span className="px-2 py-0.5 rounded bg-emerald-600 border border-emerald-300 text-[10px] font-display font-bold text-white animate-pulse shadow">
@@ -955,8 +1071,8 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
         </div>
       )}
 
-      {/* Playable 5x4 Photo-Sliced Card Grid + Lighting + Coin Rain + COMBO Win Display */}
-      {hasSpun && (
+      {/* Playable 5x4 Photo-Sliced Card Grid + Entrance Beams + Lighting + Coin Rain + COMBO Win Display */}
+      {(hasSpun || introActive) && (
         <div
           className="absolute z-20 overflow-visible"
           style={{
@@ -964,9 +1080,40 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
             left: '1.944%',
             width: '95.972%',
             height: '47.372%',
-            background: 'linear-gradient(180deg, #134C58 0%, #0E424D 50%, #09303A 100%)',
+            background: introActive
+              ? 'transparent'
+              : 'linear-gradient(180deg, #134C58 0%, #0E424D 50%, #09303A 100%)',
           }}
         >
+          {/* Animated Vertical Emerald & Golden Stage Light Beams on Unfilled Columns During Entrance */}
+          {introActive && (
+            <div
+              className="absolute inset-0 z-0 grid grid-cols-5 pointer-events-none"
+              style={{ columnGap: '2.02%' }}
+              aria-hidden="true"
+            >
+              {[0, 1, 2, 3, 4].map((colIdx) => {
+                const colComplete = introDealtCount >= (colIdx + 1) * 4;
+                const isEmerald = colIdx === 0 || colIdx === 1 || colIdx === 2;
+                return (
+                  <div
+                    key={colIdx}
+                    className={`w-full h-full rounded-sm transition-opacity duration-300 ${
+                      colComplete ? 'opacity-0' : 'opacity-100 animate-sa-beam-pulse'
+                    }`}
+                    style={{
+                      animationDelay: `${colIdx * 0.1}s`,
+                      background: isEmerald
+                        ? 'linear-gradient(180deg, rgba(134,239,172,0.58) 0%, rgba(250,204,21,0.34) 48%, rgba(16,185,129,0.12) 85%, transparent 100%)'
+                        : 'linear-gradient(180deg, rgba(254,240,138,0.68) 0%, rgba(250,204,21,0.42) 45%, rgba(245,158,11,0.12) 85%, transparent 100%)',
+                      filter: 'blur(4px)',
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
+
           {(() => {
             const anyWinningCell = grid.some((row) => row.some((c) => c.isWinning));
             const shownWinValue = animatedWin > 0 ? animatedWin : activeComboBanner?.amount ?? 0;
@@ -977,7 +1124,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
             return (
               <>
                 <div
-                  className="grid grid-cols-5 grid-rows-4 w-full h-full"
+                  className="relative z-10 grid grid-cols-5 grid-rows-4 w-full h-full"
                   style={{
                     columnGap: '2.02%',
                     rowGap: '3.9%',
@@ -990,12 +1137,20 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                       const isWild =
                         cell.symbolId === 'joker_small' || cell.symbolId === 'joker_big';
                       const colSpinning = spinningCols[cIdx];
+                      const introDealOrder = cIdx * 4 + rIdx;
+                      const isDealtInIntro = !introActive || introDealOrder < introDealtCount;
+
+                      if (!isDealtInIntro) {
+                        return <div key={`intro-empty-${rIdx}-${cIdx}`} className="w-full h-full" />;
+                      }
 
                       return (
                         <div
                           key={`${rIdx}-${cIdx}-${cell.uid}`}
                           className={`w-full h-full rounded-[3px] relative overflow-hidden shadow-sm transition-all duration-150 ${
-                            colSpinning
+                            introActive
+                              ? 'animate-sa-intro-deal shadow-[0_0_18px_rgba(254,240,138,0.65)]'
+                              : colSpinning
                               ? 'translate-y-1 opacity-75 scale-95 blur-[0.5px]'
                               : cell.justTransformed
                               ? 'animate-sa-card-flip'
@@ -1010,7 +1165,7 @@ export const SuperAceGameView: React.FC<SuperAceGameViewProps> = ({
                               : ''
                           }`}
                         >
-                          {(isGolden || isWin || cell.justTransformed) && (
+                          {(isGolden || isWin || cell.justTransformed || introActive) && (
                             <div
                               className="absolute inset-0 z-10 w-1/3 bg-gradient-to-r from-transparent via-white/65 to-transparent animate-jaya-shimmer pointer-events-none"
                               aria-hidden="true"

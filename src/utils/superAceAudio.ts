@@ -265,6 +265,9 @@ export function speakSuperAceFemaleCallout(text: string): void {
 
 export type SuperAceSfxType =
   | 'button'
+  | 'introEntrance'
+  | 'introDealCard'
+  | 'introFinish'
   | 'spin'
   | 'reelStop'
   | 'cardDrop'
@@ -351,6 +354,32 @@ export function playSuperAceSfx(type: SuperAceSfxType, comboStep = 0): void {
   switch (type) {
     case 'button':
       tone(960, 1340, 0.055, 0, 'sine', 0.16);
+      break;
+
+    case 'introEntrance':
+      // Luminous casino stage spotlight reveal: silky air swoosh + rising golden bell shimmer
+      crackle(0.26, 2600, 0.15, 0);
+      tone(165, 62, 0.28, 0, 'sine', 0.34);
+      [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, idx) => {
+        tone(f, f * 1.03, 0.24, 0.03 + idx * 0.048, 'sine', 0.19, true);
+      });
+      break;
+
+    case 'introDealCard':
+      // Crisp card sliding out of the top shoe + subtle rising sparkle
+      if (cardLandBuffer) {
+        playSampleBuffer(ctx, cardLandBuffer, 0.84, 0.94 + Math.min(comboStep, 5) * 0.045);
+      } else {
+        tone(280 + comboStep * 40, 150, 0.06, 0, 'triangle', 0.24);
+      }
+      tone(1680 + comboStep * 220, 2350 + comboStep * 200, 0.05, 0, 'sine', 0.075, true);
+      break;
+
+    case 'introFinish':
+      // Final royal golden shimmer chord once all 20 cards lock onto the table
+      [1046.5, 1318.51, 1567.98, 2093].forEach((f, idx) => {
+        tone(f, f * 1.015, 0.32, idx * 0.03, 'triangle', 0.16, true);
+      });
       break;
 
     case 'spin':

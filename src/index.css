@@ -192,6 +192,50 @@
   }
 }
 
+@keyframes sa-intro-deal {
+  0% {
+    opacity: 0;
+    transform: translateY(-165%) scale(0.84);
+    filter: brightness(1.45);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(5%) scale(1.03);
+    filter: brightness(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes sa-intro-veil {
+  0% {
+    opacity: 0.12;
+  }
+  32% {
+    opacity: 0.56;
+  }
+  72% {
+    opacity: 0.34;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes sa-beam-pulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scaleY(0.96) translateY(-2%);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scaleY(1.04) translateY(0%);
+  }
+}
+
 .animate-sa-sunburst {
   animation: sa-sunburst-spin 9s linear infinite;
 }
@@ -210,6 +254,18 @@
 
 .animate-sa-card-drop {
   animation: sa-card-drop 0.16s cubic-bezier(0.2, 0.9, 0.35, 1) forwards;
+}
+
+.animate-sa-intro-deal {
+  animation: sa-intro-deal 0.24s cubic-bezier(0.18, 0.88, 0.32, 1.06) forwards;
+}
+
+.animate-sa-intro-veil {
+  animation: sa-intro-veil 1.25s ease-out forwards;
+}
+
+.animate-sa-beam-pulse {
+  animation: sa-beam-pulse 0.65s ease-in-out infinite;
 }
 
 .animate-sa-sparkle {
