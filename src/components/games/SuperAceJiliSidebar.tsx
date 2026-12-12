@@ -69,29 +69,13 @@ const SuperAceThumbBadge: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'sm' }) =
   <div
     className={`${
       size === 'sm' ? 'w-11 h-11 rounded-md' : 'w-full aspect-square rounded-lg'
-    } relative overflow-hidden border border-[#FACC15]/80 bg-gradient-to-br from-[#22C55E] via-[#84CC16] to-[#15803D] shadow-md flex flex-col items-center justify-center p-0.5 shrink-0`}
+    } relative overflow-hidden border border-[#FACC15]/80 bg-[#052E16] shadow-md shrink-0`}
   >
-    <svg viewBox="0 0 64 46" className="w-[82%] h-[62%] drop-shadow">
-      <path
-        d="M8 38 L4 12 L20 23 L32 6 L44 23 L60 12 L56 38 Z"
-        fill="#DC2626"
-        stroke="#FEF08A"
-        strokeWidth="3.5"
-        strokeLinejoin="round"
-      />
-      <path d="M14 38 L22 18 L32 30 L42 18 L50 38 Z" fill="#FACC15" />
-      <circle cx="4" cy="10" r="3.5" fill="#FEF08A" />
-      <circle cx="32" cy="5" r="4" fill="#FEF08A" />
-      <circle cx="60" cy="10" r="3.5" fill="#FEF08A" />
-    </svg>
-    <span
-      className={`${
-        size === 'sm' ? 'text-[7.5px]' : 'text-xs'
-      } font-display font-black leading-none text-[#FEF08A] tracking-tight`}
-      style={{ textShadow: '0 1px 0 #1C0A02, 1px 0 0 #1C0A02, -1px 0 0 #1C0A02' }}
-    >
-      SuperAce
-    </span>
+    <img
+      src="/assets/aistudio/unnamed__1__7889bb12.png"
+      alt="Super Ace"
+      className="w-full h-full object-cover"
+    />
   </div>
 );
 

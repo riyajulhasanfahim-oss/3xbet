@@ -247,8 +247,8 @@ const CustomArtworkCard: React.FC<{ game: GameItem }> = ({ game }) => {
 export const GameGrid: React.FC<GameGridProps> = ({ games, language, onSelectGame }) => {
   if (games.length === 0) {
     return (
-      <div className="py-12 text-center bg-white rounded-xl border border-slate-200/80">
-        <p className="text-slate-600 font-medium text-sm">
+      <div className="py-12 text-center bg-[#0B1E21] rounded-2xl border border-emerald-400/18">
+        <p className="text-emerald-100/75 font-medium text-sm">
           {language === 'bn'
             ? 'এই বিভাগে কোনো গেম পাওয়া যায়নি।'
             : 'No games found matching your filter.'}
@@ -264,9 +264,9 @@ export const GameGrid: React.FC<GameGridProps> = ({ games, language, onSelectGam
           key={game.id}
           type="button"
           onClick={() => onSelectGame(game)}
-          className="group relative flex flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ED6E0A] active:scale-[0.97] transition-transform duration-150"
+          className="group relative flex flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 active:scale-[0.97] transition-transform duration-150"
         >
-          <div className="relative w-full aspect-square rounded-xl overflow-hidden shadow-md bg-slate-900 border border-amber-400/25 group-hover:border-amber-400/85 group-hover:shadow-[0_0_20px_rgba(237,110,10,0.45)] transition-all duration-200">
+          <div className="relative w-full aspect-square rounded-2xl overflow-hidden shadow-[0_4px_14px_rgba(0,0,0,0.42)] bg-[#0B1E21] border border-emerald-300/18 group-hover:border-amber-400/80 group-hover:shadow-[0_10px_26px_rgba(234,179,8,0.24)] transition-all duration-200">
             {game.image ? (
               <img
                 src={game.image}
@@ -278,22 +278,22 @@ export const GameGrid: React.FC<GameGridProps> = ({ games, language, onSelectGam
               <CustomArtworkCard game={game} />
             )}
 
-            {/* Top-left badge pill (e.g. PG x10, 1000x, MINES, LIVE) */}
+            {/* Top-left badge */}
             {game.badgeText && (
-              <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-[2px] rounded bg-black/65 backdrop-blur-xs border border-amber-300/40 text-[8px] font-display font-extrabold tracking-wider text-amber-200 uppercase shadow">
+              <span className="absolute top-1.5 left-1.5 z-10 px-1.5 py-[2px] rounded-md bg-[#061214]/80 backdrop-blur-xs border border-amber-300/45 text-[8px] font-display font-extrabold tracking-wider text-amber-200 uppercase shadow">
                 {game.badgeText}
               </span>
             )}
 
             {/* Subtle top lighting sheen */}
-            <div className="absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-br from-white/12 via-transparent to-transparent pointer-events-none" />
 
             {/* Bottom contrast scrim & game title */}
-            <div className="absolute inset-x-0 bottom-0 pt-6 pb-1.5 px-1.5 bg-gradient-to-t from-black/92 via-black/55 to-transparent flex flex-col items-center justify-end">
+            <div className="absolute inset-x-0 bottom-0 pt-6 pb-1.5 px-1.5 bg-gradient-to-t from-[#040D0E]/95 via-[#061416]/65 to-transparent flex flex-col items-center justify-end">
               <span className="font-display font-bold text-white text-[11px] sm:text-xs leading-tight text-center truncate w-full drop-shadow">
                 {game.title}
               </span>
-              <span className="text-[9px] text-amber-300/95 truncate w-full text-center hidden sm:block">
+              <span className="text-[9px] text-amber-300/90 truncate w-full text-center hidden sm:block">
                 {game.provider}
               </span>
             </div>

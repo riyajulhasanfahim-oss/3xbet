@@ -1047,30 +1047,39 @@ export default function App() {
     );
   }
 
+  const isHomeLobby =
+    !agentPageOpen && !sharePageOpen && !(session && activeMemberView !== 'home');
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F5F7] text-[#1E2235]">
-      {/* Dismissible Top App Download Bar matching Screenshot 1 */}
+    <div
+      className={`min-h-screen flex flex-col ${
+        isHomeLobby
+          ? 'bg-[#061112] text-emerald-50'
+          : 'bg-[#F4F5F7] text-[#1E2235]'
+      }`}
+    >
+      {/* Dismissible Top App Download Bar */}
       {showAppBanner && (
-        <div className="bg-white border-b border-slate-200 px-2.5 sm:px-4 h-12 flex items-center justify-between gap-2">
+        <div className="bg-[#0A1A1D] border-b border-emerald-400/15 px-2.5 sm:px-4 h-12 flex items-center justify-between gap-2">
           <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setShowAppBanner(false)}
                 aria-label={language === 'bn' ? 'ব্যানার বন্ধ করুন' : 'Dismiss app banner'}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-md shrink-0"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center text-emerald-200/60 hover:text-white hover:bg-emerald-400/10 rounded-lg shrink-0 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
               <J9AppIcon className="w-8 h-8" />
-              <p className="text-xs sm:text-sm font-medium text-[#1E2235] leading-tight truncate">
+              <p className="text-xs sm:text-sm font-medium text-emerald-50/90 leading-tight truncate">
                 {language === 'en' ? copy.appBannerText : 'Download our APP Version now!'}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setInfoModal('app')}
-              className="px-3.5 py-1.5 rounded-md bg-[#7B6EF6] hover:bg-[#695be6] text-white font-display font-bold text-xs tracking-wide shrink-0 shadow-xs"
+              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#F6D068] to-[#D9910F] hover:brightness-105 active:scale-[0.98] text-[#160F02] font-display font-extrabold text-xs tracking-wide shrink-0 shadow-[0_2px_10px_rgba(234,179,8,0.28)] transition-all"
             >
               {copy.downloadBtn}
             </button>
@@ -1078,8 +1087,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Sticky Indigo Header */}
-      <header className="sticky top-0 z-30 bg-[#2D328C] text-white shadow-sm">
+      {/* Main Sticky Emerald-Obsidian Header */}
+      <header className="sticky top-0 z-30 bg-[#08171A]/95 backdrop-blur-md text-emerald-50 border-b border-emerald-400/18 shadow-[0_4px_24px_rgba(0,0,0,0.35)]">
         <div className="max-w-7xl mx-auto px-2 sm:px-6 h-12 md:h-14 flex items-center justify-between gap-4 md:gap-8">
           {/* Mobile Left Hamburger + Centered Logo / Desktop Zone 1 */}
           <div className="flex items-center gap-3 shrink-0">
@@ -1087,7 +1096,7 @@ export default function App() {
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label={language === 'bn' ? 'মেনু খুলুন' : 'Open menu'}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-white hover:bg-white/10 rounded-lg focus-visible:outline-2 focus-visible:outline-white"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-emerald-100 hover:bg-emerald-400/12 border border-transparent hover:border-emerald-400/20 rounded-xl focus-visible:outline-2 focus-visible:outline-amber-300 transition-colors"
             >
               <Menu className="w-6 h-6" />
             </button>
@@ -1122,7 +1131,7 @@ export default function App() {
           </a>
 
           {/* Desktop Zone 2: Navigation Links */}
-          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-white/90">
+          <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-emerald-100/85">
             <button
               type="button"
               onClick={() => {
@@ -1194,25 +1203,25 @@ export default function App() {
                 type="button"
                 onClick={() => setInfoModal('app')}
                 aria-label="Download App"
-                className="w-9 h-9 rounded-lg hover:bg-white/10 flex items-center justify-center text-white/85 hover:text-white"
+                className="w-9 h-9 rounded-xl bg-emerald-400/10 border border-emerald-400/15 hover:border-amber-400/40 flex items-center justify-center text-emerald-100 hover:text-amber-300 transition-colors"
               >
-                <Smartphone className="w-5 h-5" />
+                <Smartphone className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => openMemberView('profile', 'inbox')}
                 aria-label="Inbox Messages"
-                className="relative w-9 h-9 rounded-lg hover:bg-white/10 flex items-center justify-center text-white/85 hover:text-white"
+                className="relative w-9 h-9 rounded-xl bg-emerald-400/10 border border-emerald-400/15 hover:border-amber-400/40 flex items-center justify-center text-emerald-100 hover:text-amber-300 transition-colors"
               >
-                <Mail className="w-5 h-5" />
+                <Mail className="w-4 h-4" />
                 {unreadInboxCount > 0 && (
-                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#ED6E0A]" />
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-[#08171A]" />
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => openMemberView('deposit')}
-                className="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#ED6E0A] hover:bg-[#d96207] text-white text-xs font-bold tabular-nums whitespace-nowrap shrink-0 flex items-center gap-1 shadow-sm"
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#F6D068] to-[#D9910F] hover:brightness-105 text-[#160F02] text-xs font-extrabold tabular-nums whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-[0_2px_12px_rgba(234,179,8,0.28)] transition-all"
               >
                 <Wallet className="w-3.5 h-3.5" />
                 <span>৳{session.balance.toFixed(0)}</span>
@@ -1223,7 +1232,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openAuthPrompt('login')}
-                className="hidden sm:inline-flex px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold whitespace-nowrap"
+                className="hidden sm:inline-flex px-3.5 py-1.5 rounded-xl bg-emerald-400/12 border border-emerald-400/25 hover:bg-emerald-400/20 text-emerald-50 text-xs font-bold whitespace-nowrap transition-colors"
               >
                 {copy.loginBtn}
               </button>
@@ -1237,7 +1246,7 @@ export default function App() {
                       : 'Register now to unlock Deposit, Promotions & Member Center!'
                   )
                 }
-                className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-[#ED6E0A] hover:bg-[#d96207] text-white text-xs font-bold whitespace-nowrap shrink-0 shadow-sm"
+                className="px-3 sm:px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F6D068] to-[#D9910F] hover:brightness-105 text-[#160F02] text-xs font-extrabold whitespace-nowrap shrink-0 shadow-[0_2px_12px_rgba(234,179,8,0.28)] transition-all"
               >
                 {language === 'bn' ? 'নিবন্ধন করুন' : 'Register'}
               </button>
@@ -1467,12 +1476,15 @@ export default function App() {
           }}
         />
       ) : (
-        <main id="top" className="flex-1">
+        <main
+          id="top"
+          className="flex-1 bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12)_0%,_rgba(6,17,18,0)_52%)]"
+        >
           {/* Guest Prompt Strip if not logged in */}
           {!session && (
-            <div className="bg-amber-50 border-b border-amber-200 px-3 py-2 text-xs text-amber-950">
+            <div className="bg-gradient-to-r from-[#0B2225] via-[#0F2C30] to-[#0B2225] border-b border-amber-400/20 px-3 py-2 text-xs text-emerald-50">
               <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">
+                <span className="font-medium text-emerald-100/90">
                   {language === 'bn'
                     ? 'আমানত, উত্তোলন, ৩৫০% প্রমোশন, সুপারিশ ও প্রোফাইল দেখতে অ্যাকাউন্ট খুলুন।'
                     : 'Register an account to access Deposit, Withdraw, 350% Promos, Referral & Profile.'}
@@ -1480,7 +1492,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openAuthPrompt('register')}
-                  className="px-3 py-1 rounded bg-[#ED6E0A] hover:bg-[#d96207] text-white font-bold text-xs shrink-0"
+                  className="px-3 py-1 rounded-lg bg-gradient-to-r from-[#F6D068] to-[#D9910F] hover:brightness-105 text-[#160F02] font-extrabold text-xs shrink-0 shadow-xs transition-all"
                 >
                   {language === 'bn' ? 'নিবন্ধন করুন' : 'Register Now'}
                 </button>
@@ -1500,11 +1512,11 @@ export default function App() {
           <HeroCarousel language={language} onAction={handleBannerAction} />
 
           {/* Announcement Marquee Bar */}
-          <div className="bg-[#2D328C] text-white h-9 flex items-center overflow-hidden">
-            <div className="max-w-7xl mx-auto w-full flex items-center px-2.5 sm:px-4 gap-2.5">
-              <Megaphone className="w-4 h-4 text-white shrink-0" aria-hidden="true" />
+          <div className="max-w-7xl mx-auto px-2.5 sm:px-4 pt-1 pb-2.5">
+            <div className="bg-[#0B1E21] border border-emerald-400/18 rounded-xl text-emerald-50 h-9 px-3 flex items-center gap-2.5 overflow-hidden shadow-inner">
+              <Megaphone className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
               <div className="flex-1 overflow-hidden relative">
-                <div className="animate-jaya-marquee text-xs sm:text-sm font-medium whitespace-nowrap">
+                <div className="animate-jaya-marquee text-xs sm:text-sm font-medium text-emerald-50/90 whitespace-nowrap">
                   <span className="pr-12">
                     {language === 'bn' ? adminConfig.marqueeTextBn : adminConfig.marqueeTextEn}
                   </span>
@@ -1516,9 +1528,9 @@ export default function App() {
             </div>
           </div>
 
-          {/* Horizontal Category Tabs Strip */}
-          <div className="bg-white border-b border-slate-200 shadow-xs">
-            <div className="max-w-7xl mx-auto flex items-stretch overflow-x-auto no-scrollbar">
+          {/* Floating Obsidian-Jade Category Tabs Dock */}
+          <div className="max-w-7xl mx-auto px-2.5 sm:px-4 pb-1">
+            <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar py-1">
               {CATEGORY_TABS.map((cat) => {
                 const isActive = activeCategory === cat.id;
                 return (
@@ -1529,14 +1541,23 @@ export default function App() {
                       setActiveCategory(cat.id);
                       setDrawerActiveNav(cat.id);
                     }}
-                    className={`min-w-[82px] sm:min-w-[104px] flex-1 py-2.5 px-2 flex flex-col items-center justify-center gap-1 border-r border-slate-100 last:border-r-0 transition-colors duration-150 shrink-0 ${
+                    className={`min-w-[80px] sm:min-w-[102px] flex-1 py-2.5 px-2.5 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all duration-200 shrink-0 ${
                       isActive
-                        ? 'bg-[#ED6E0A] text-white'
-                        : 'bg-white text-[#ED6E0A] hover:bg-orange-50/60'
+                        ? 'bg-gradient-to-b from-[#FCE08B] via-[#E5A922] to-[#C8840E] text-[#160F02] border-amber-200/75 shadow-[0_6px_18px_rgba(229,169,34,0.28)]'
+                        : 'bg-[#0B1E21] text-emerald-100/80 border-emerald-400/15 hover:bg-[#10292D] hover:border-emerald-400/35 hover:text-white'
                     }`}
                   >
-                    <CategoryIcon id={cat.id} active={isActive} className="w-7 h-7" />
-                    <span className="text-[12px] sm:text-[13px] font-semibold leading-tight whitespace-nowrap">
+                    <CategoryIcon
+                      id={cat.id}
+                      active={isActive}
+                      tone="gold-tab"
+                      className="w-6 h-6 sm:w-7 sm:h-7"
+                    />
+                    <span
+                      className={`text-[11px] sm:text-[13px] leading-tight whitespace-nowrap ${
+                        isActive ? 'font-extrabold' : 'font-semibold'
+                      }`}
+                    >
                       {language === 'bn' ? cat.labelBn : cat.labelEn}
                     </span>
                   </button>
@@ -1549,35 +1570,39 @@ export default function App() {
           <section className="max-w-7xl mx-auto px-2.5 sm:px-4 pt-3.5 sm:pt-5">
             {/* Compact Utility Bar (search + desktop language/register access) */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#1E2235]">
-                <span>
+              <div className="flex items-center gap-2.5">
+                <span
+                  className="w-1 h-5 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 shrink-0"
+                  aria-hidden="true"
+                />
+                <h2 className="text-base sm:text-lg font-display font-bold tracking-tight text-white">
                   {activeCategoryMeta
                     ? language === 'bn'
                       ? activeCategoryMeta.labelBn
                       : activeCategoryMeta.labelEn
                     : ''}
-                </span>
-                <span className="text-slate-400 font-normal text-xs tabular-nums">
+                </h2>
+                <span className="text-emerald-200/60 font-medium text-xs tabular-nums">
                   ({filteredGames.length} {copy.allGamesCount})
                 </span>
               </div>
 
               <div className="flex items-center gap-2 ml-auto">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-emerald-300/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={copy.searchPlaceholder}
-                    className="w-36 sm:w-52 pl-8 pr-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:border-[#2D328C]"
+                    className="w-36 sm:w-56 pl-8.5 pr-3 py-1.5 rounded-xl bg-[#0B1E21] border border-emerald-400/20 text-xs text-emerald-50 placeholder:text-emerald-200/45 focus:outline-none focus:border-amber-400/65 focus:ring-1 focus:ring-amber-400/30 transition-colors"
                   />
                 </div>
 
                 <button
                   type="button"
                   onClick={toggleLanguage}
-                  className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium hover:bg-slate-50 shrink-0"
+                  className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B1E21] border border-emerald-400/20 text-xs font-medium text-emerald-50 hover:border-amber-400/45 hover:bg-[#10292D] shrink-0 transition-colors"
                 >
                   <BangladeshFlagIcon className="w-4 h-4" />
                   <span>{language === 'bn' ? 'বাংলা / EN' : 'EN / বাংলা'}</span>
@@ -1586,7 +1611,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => openAuthPrompt('register')}
-                    className="hidden md:inline-flex px-3.5 py-1.5 rounded-lg bg-[#E66400] hover:bg-[#cf5900] text-white text-xs font-bold whitespace-nowrap shrink-0"
+                    className="hidden md:inline-flex px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#F6D068] to-[#D9910F] hover:brightness-105 text-[#160F02] text-xs font-extrabold whitespace-nowrap shrink-0 shadow-[0_2px_10px_rgba(234,179,8,0.22)] transition-all"
                   >
                     {copy.registerBtn}
                   </button>
@@ -1594,16 +1619,16 @@ export default function App() {
               </div>
             </div>
 
-            {/* KU9-style Provider Filter Bar */}
+            {/* Provider Filter Bar */}
             {availableProviders.length > 1 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5 mb-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 mb-1.5">
                 <button
                   type="button"
                   onClick={() => setSelectedProvider('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-all ${
                     selectedProvider === 'all'
-                      ? 'bg-[#2D328C] text-white border-[#2D328C] shadow-xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-[#2D328C]/50'
+                      ? 'bg-emerald-500/20 text-amber-300 border-amber-400/60 shadow-[0_2px_10px_rgba(234,179,8,0.14)]'
+                      : 'bg-[#0B1E21] text-emerald-100/75 border-emerald-400/15 hover:border-emerald-400/40 hover:text-white'
                   }`}
                 >
                   {language === 'bn' ? 'সব প্রোভাইডার' : 'All Providers'}
@@ -1615,16 +1640,16 @@ export default function App() {
                       key={prov.name}
                       type="button"
                       onClick={() => setSelectedProvider(prov.name)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-colors flex items-center gap-1.5 ${
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 border transition-all flex items-center gap-1.5 ${
                         active
-                          ? 'bg-[#ED6E0A] text-white border-[#ED6E0A] shadow-xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:border-[#ED6E0A]/60 hover:text-[#ED6E0A]'
+                          ? 'bg-gradient-to-r from-[#F6D068] to-[#D9910F] text-[#160F02] border-amber-200/70 font-bold shadow-[0_2px_10px_rgba(234,179,8,0.25)]'
+                          : 'bg-[#0B1E21] text-emerald-100/75 border-emerald-400/15 hover:border-amber-400/45 hover:text-amber-200'
                       }`}
                     >
                       <span>{prov.name}</span>
                       <span
                         className={`text-[10px] tabular-nums ${
-                          active ? 'text-white/90' : 'text-slate-400'
+                          active ? 'text-[#160F02]/80 font-bold' : 'text-emerald-300/55'
                         }`}
                       >
                         {prov.count}
@@ -1657,15 +1682,20 @@ export default function App() {
       {session ? (
         <nav
           aria-label={language === 'bn' ? 'সদস্য নেভিগেশন বার' : 'Member Navigation Bar'}
-          className="fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#45429E] text-white grid grid-cols-4 shadow-[0_-2px_10px_rgba(0,0,0,0.18)]"
+          className="fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#071517]/95 backdrop-blur-md border-t border-emerald-400/20 text-emerald-100 grid grid-cols-4 shadow-[0_-6px_24px_rgba(0,0,0,0.45)]"
         >
           <button
             type="button"
             onClick={() => openMemberView('home')}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
-              activeMemberView === 'home' ? 'text-amber-300 font-bold' : 'text-white/90 hover:text-white'
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+              activeMemberView === 'home'
+                ? 'text-amber-300 font-bold'
+                : 'text-emerald-100/70 hover:text-white'
             }`}
           >
+            {activeMemberView === 'home' && (
+              <span className="absolute top-0 inset-x-6 h-[2.5px] rounded-b-full bg-amber-400" />
+            )}
             <Home className="w-5 h-5" />
             <span>{language === 'bn' ? 'বাড়ি' : 'Home'}</span>
           </button>
@@ -1673,12 +1703,15 @@ export default function App() {
           <button
             type="button"
             onClick={() => openMemberView('promotions')}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
               activeMemberView === 'promotions'
                 ? 'text-amber-300 font-bold'
-                : 'text-white/90 hover:text-white'
+                : 'text-emerald-100/70 hover:text-white'
             }`}
           >
+            {activeMemberView === 'promotions' && (
+              <span className="absolute top-0 inset-x-6 h-[2.5px] rounded-b-full bg-amber-400" />
+            )}
             <Flame className="w-5 h-5" />
             <span>{language === 'bn' ? 'প্রমোশন' : 'Promotion'}</span>
           </button>
@@ -1686,12 +1719,15 @@ export default function App() {
           <button
             type="button"
             onClick={() => openMemberView('deposit')}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
               activeMemberView === 'deposit' || activeMemberView === 'withdraw'
                 ? 'text-amber-300 font-bold'
-                : 'text-white/90 hover:text-white'
+                : 'text-emerald-100/70 hover:text-white'
             }`}
           >
+            {(activeMemberView === 'deposit' || activeMemberView === 'withdraw') && (
+              <span className="absolute top-0 inset-x-6 h-[2.5px] rounded-b-full bg-amber-400" />
+            )}
             <Wallet className="w-5 h-5" />
             <span>{language === 'bn' ? 'আমানত' : 'Deposit'}</span>
           </button>
@@ -1699,12 +1735,15 @@ export default function App() {
           <button
             type="button"
             onClick={() => openMemberView('profile')}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+            className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
               activeMemberView === 'profile' || activeMemberView === 'referral'
                 ? 'text-amber-300 font-bold'
-                : 'text-white/90 hover:text-white'
+                : 'text-emerald-100/70 hover:text-white'
             }`}
           >
+            {(activeMemberView === 'profile' || activeMemberView === 'referral') && (
+              <span className="absolute top-0 inset-x-6 h-[2.5px] rounded-b-full bg-amber-400" />
+            )}
             <User className="w-5 h-5" />
             <span>{language === 'bn' ? 'প্রোফাইল' : 'Profile'}</span>
           </button>
@@ -1712,19 +1751,19 @@ export default function App() {
       ) : (
         <nav
           aria-label={language === 'bn' ? 'নিচের অ্যাকশন বার' : 'Bottom Action Bar'}
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-12 grid grid-cols-3 shadow-[0_-2px_10px_rgba(0,0,0,0.12)]"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-13 bg-[#071517] border-t border-emerald-400/20 grid grid-cols-3 shadow-[0_-6px_24px_rgba(0,0,0,0.45)]"
         >
           <button
             type="button"
             onClick={toggleLanguage}
-            className="bg-[#E5E5E5] active:bg-[#d8d8d8] px-2 flex items-center justify-center gap-2 text-left"
+            className="bg-[#0B1E21] active:bg-[#112A2E] px-2 flex items-center justify-center gap-2 text-left"
           >
             <BangladeshFlagIcon className="w-6 h-6" />
             <div className="flex flex-col leading-tight text-[11px]">
-              <span className={language === 'en' ? 'font-bold text-[#1E2235]' : 'text-slate-600'}>
+              <span className={language === 'en' ? 'font-bold text-amber-300' : 'text-emerald-200/60'}>
                 English
               </span>
-              <span className={language === 'bn' ? 'font-bold text-[#1E2235]' : 'text-slate-600'}>
+              <span className={language === 'bn' ? 'font-bold text-amber-300' : 'text-emerald-200/60'}>
                 Bengali
               </span>
             </div>
@@ -1733,7 +1772,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => openAuthPrompt('login')}
-            className="bg-[#424799] active:bg-[#353982] text-white font-bold text-sm flex items-center justify-center whitespace-nowrap px-2"
+            className="bg-[#103035] active:bg-[#164147] border-l border-emerald-400/15 text-emerald-50 font-bold text-sm flex items-center justify-center whitespace-nowrap px-2"
           >
             {copy.loginBtn}
           </button>
@@ -1741,7 +1780,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => openAuthPrompt('register')}
-            className="bg-[#E66400] active:bg-[#cf5900] text-white font-bold text-sm flex items-center justify-center whitespace-nowrap px-2"
+            className="bg-gradient-to-r from-[#F6D068] to-[#D9910F] active:brightness-95 text-[#160F02] font-extrabold text-sm flex items-center justify-center whitespace-nowrap px-2"
           >
             {language === 'bn' ? 'নিবন্ধন করুন' : copy.registerBtn}
           </button>

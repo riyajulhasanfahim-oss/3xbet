@@ -71,6 +71,7 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
           language={language}
           balance={balance}
           onUpdateBalance={onUpdateBalance}
+          onOpenDeposit={onOpenDeposit}
           onClose={onClose}
         />
       );
@@ -194,11 +195,11 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
     );
   };
 
-  if (game.id === 'super-ace') {
+  if (game.id === 'super-ace' || game.id === 'aviator-studio' || game.mode === 'crash') {
     return (
       <main
         id="game-page"
-        className="fixed inset-0 z-50 w-screen h-[100dvh] bg-[#080712] text-white overflow-hidden flex items-center justify-center"
+        className="fixed inset-0 z-50 w-screen h-[100dvh] bg-[#040B12] text-white overflow-hidden flex items-center justify-center"
       >
         {renderGameView()}
       </main>

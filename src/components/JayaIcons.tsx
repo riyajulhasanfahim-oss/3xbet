@@ -34,10 +34,34 @@ export const BangladeshFlagIcon: React.FC<{ className?: string }> = ({ className
 export const CategoryIcon: React.FC<{
   id: DrawerNavId | CategoryId;
   active?: boolean;
+  tone?: 'gold-tab' | 'dark-row';
   className?: string;
-}> = ({ id, active = false, className = 'w-7 h-7' }) => {
-  const stroke = active ? '#FFFFFF' : '#ED6E0A';
-  const fill = active ? '#FFFFFF' : '#ED6E0A';
+}> = ({ id, active = false, tone = 'gold-tab', className = 'w-7 h-7' }) => {
+  const stroke =
+    tone === 'dark-row'
+      ? active
+        ? '#FCD34D'
+        : '#6EE7B7'
+      : active
+        ? '#140E02'
+        : '#7DD3C0';
+  const fill = stroke;
+  const flameInner =
+    tone === 'dark-row'
+      ? active
+        ? '#0E2326'
+        : '#6EE7B7'
+      : active
+        ? '#E5A922'
+        : '#7DD3C0';
+  const cardBg =
+    tone === 'dark-row'
+      ? active
+        ? '#132B2E'
+        : '#0A191C'
+      : active
+        ? '#E5A922'
+        : '#0B1E21';
 
   switch (id) {
     case 'hot':
@@ -45,14 +69,14 @@ export const CategoryIcon: React.FC<{
         <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
           <path
             d="M12.5 2.5C12.5 2.5 16.5 6.2 16.5 10.2C16.5 11.4 16 12.4 15.2 13.1C15.9 12.3 16.1 11.2 15.8 10.3C17.8 11.7 19 13.8 19 16.1C19 19.6 15.9 22 12 22C8.1 22 5 19.4 5 15.8C5 12.5 7.4 9.7 9.6 7.4C10.9 6 12.1 4.4 12.5 2.5Z"
-            fill={active ? '#FFFFFF' : 'none'}
+            fill={active ? fill : 'none'}
             stroke={stroke}
             strokeWidth="1.8"
             strokeLinejoin="round"
           />
           <path
             d="M12 20C10.1 20 8.8 18.7 8.8 17C8.8 15.5 10 14.3 11.2 13.2C11.9 14.3 13 15 13.7 16.1C14.3 15.4 14.4 14.6 14.3 14C15.1 14.8 15.5 15.9 15.5 17C15.5 18.7 14 20 12 20Z"
-            fill={active ? '#ED6E0A' : fill}
+            fill={flameInner}
           />
         </svg>
       );
@@ -100,7 +124,7 @@ export const CategoryIcon: React.FC<{
             height="13.5"
             rx="1.6"
             transform="rotate(8 11 5)"
-            fill={active ? '#ED6E0A' : '#FFFFFF'}
+            fill={cardBg}
             stroke={stroke}
             strokeWidth="1.7"
           />

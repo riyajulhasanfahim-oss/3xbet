@@ -39,7 +39,7 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
     >
       {/* Dimmed backdrop */}
       <div
-        className="absolute inset-0 bg-black/55 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-black/65 backdrop-blur-[2px]"
         onClick={onClose}
       />
 
@@ -48,25 +48,25 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={language === 'bn' ? 'প্রধান মেনু' : 'Main Navigation'}
-        className={`relative z-10 h-full w-[68vw] max-w-[280px] bg-white shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
+        className={`relative z-10 h-full w-[72vw] max-w-[288px] bg-[#081517] border-r border-emerald-400/18 text-emerald-50 shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Top Charcoal Logo Block matching Screenshot 2 */}
-        <div className="bg-[#2B2B2B] px-5 py-6 flex items-center justify-center relative shrink-0">
+        {/* Top Obsidian-Emerald Logo Block */}
+        <div className="bg-gradient-to-br from-[#0E262A] to-[#071517] border-b border-emerald-400/15 px-5 py-6 flex items-center justify-center relative shrink-0">
           <Jaya9Logo className="h-9" />
           <button
             type="button"
             onClick={onClose}
             aria-label={language === 'bn' ? 'মেনু বন্ধ করুন' : 'Close menu'}
-            className="absolute right-2 top-2 min-w-[40px] min-h-[40px] flex items-center justify-center text-white/70 hover:text-white rounded-lg focus-visible:outline-2 focus-visible:outline-white"
+            className="absolute right-2.5 top-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-emerald-200/70 hover:text-white hover:bg-emerald-400/12 rounded-xl focus-visible:outline-2 focus-visible:outline-amber-300 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 overflow-y-auto py-1">
+        <nav className="flex-1 overflow-y-auto py-2.5 px-2.5 space-y-1">
           {DRAWER_ITEMS.map((item) => {
             const isActive = activeNav === item.id;
             const label = language === 'bn' ? item.labelBn : item.labelEn;
@@ -78,14 +78,19 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
                   onSelectNav(item.id);
                   onClose();
                 }}
-                className={`w-full min-h-[52px] px-6 py-3 flex items-center gap-5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#ED6E0A] ${
+                className={`w-full min-h-[48px] px-4 py-2.5 rounded-xl flex items-center gap-4 text-left border transition-all duration-150 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-400 ${
                   isActive
-                    ? 'bg-[#ECECEC] font-semibold'
-                    : 'bg-white hover:bg-[#F7F7F7]'
+                    ? 'bg-amber-400/14 border-amber-400/35 text-amber-300 font-bold shadow-[0_2px_10px_rgba(234,179,8,0.12)]'
+                    : 'bg-transparent border-transparent text-emerald-100/85 hover:bg-emerald-400/10 hover:text-white'
                 }`}
               >
-                <CategoryIcon id={item.id} className="w-6 h-6 shrink-0" />
-                <span className="text-[16px] text-[#ED6E0A] whitespace-nowrap truncate">
+                <CategoryIcon
+                  id={item.id}
+                  active={isActive}
+                  tone="dark-row"
+                  className="w-6 h-6 shrink-0"
+                />
+                <span className="text-[15px] whitespace-nowrap truncate">
                   {label}
                 </span>
               </button>
@@ -98,10 +103,10 @@ export const SidebarDrawer: React.FC<SidebarDrawerProps> = ({
                 onClose();
                 onOpenAgent();
               }}
-              className="w-full min-h-[52px] px-6 py-3 flex items-center gap-5 text-left border-t border-slate-200 bg-emerald-50/70 hover:bg-emerald-100/70 transition-colors duration-150"
+              className="w-full min-h-[48px] mt-2 px-4 py-2.5 rounded-xl flex items-center gap-4 text-left border border-emerald-400/25 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-200 transition-colors duration-150"
             >
-              <Briefcase className="w-6 h-6 shrink-0 text-emerald-700" />
-              <span className="text-[16px] font-semibold text-emerald-800 whitespace-nowrap truncate">
+              <Briefcase className="w-6 h-6 shrink-0 text-emerald-300" />
+              <span className="text-[15px] font-semibold whitespace-nowrap truncate">
                 {language === 'bn' ? 'এজেন্ট ড্যাশবোর্ড' : 'Agent Dashboard'}
               </span>
             </button>
