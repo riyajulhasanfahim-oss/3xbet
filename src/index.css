@@ -328,6 +328,269 @@
   animation: sa-sparkle-pop 0.85s ease-out infinite;
 }
 
+/* Money Coming Entrance Lighting & Revolving Perimeter Lights */
+@keyframes mc-perimeter-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mc-entrance-flash {
+  0% {
+    opacity: 0.98;
+    transform: scale(0.75);
+  }
+  38% {
+    opacity: 0.85;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes mc-beam-sweep-left {
+  0% {
+    opacity: 0;
+    transform: rotate(-38deg) scaleY(0.85);
+  }
+  18% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.65;
+    transform: rotate(22deg) scaleY(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(42deg) scaleY(1.05);
+  }
+}
+
+@keyframes mc-beam-sweep-right {
+  0% {
+    opacity: 0;
+    transform: rotate(38deg) scaleY(0.85);
+  }
+  18% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.65;
+    transform: rotate(-22deg) scaleY(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-42deg) scaleY(1.05);
+  }
+}
+
+@keyframes mc-reel-blur {
+  0% {
+    transform: translateY(-22%);
+  }
+  100% {
+    transform: translateY(22%);
+  }
+}
+
+@keyframes mc-crown-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.55) rotate(-8deg);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.16) rotate(2deg);
+  }
+  80% {
+    transform: translateY(-2px) scale(0.96) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes mc-tier-shockwave {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.15);
+  }
+}
+
+.animate-mc-perimeter-spin {
+  animation: mc-perimeter-spin 3.2s linear infinite;
+  will-change: transform;
+}
+
+.animate-mc-entrance-flash {
+  animation: mc-entrance-flash 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-mc-beam-left {
+  animation: mc-beam-sweep-left 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-mc-beam-right {
+  animation: mc-beam-sweep-right 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-mc-reel-blur {
+  animation: mc-reel-blur 0.11s linear infinite;
+  will-change: transform;
+}
+
+.animate-mc-crown-drop {
+  animation: mc-crown-drop 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-mc-tier-shockwave {
+  animation: mc-tier-shockwave 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes mc-gem-sparkle {
+  0%, 100% {
+    opacity: 0.15;
+    transform: scale(0.45) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22) rotate(45deg);
+  }
+}
+
+@keyframes mc-float-win-num {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 18px) scale(0.55);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1.18);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(-50%, -115px) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -178px) scale(0.92);
+  }
+}
+
+@keyframes mc-comet-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(65%) translateY(-10px) scaleX(0.4) rotate(-8deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.95;
+    transform: translateX(-55%) translateY(8px) scaleX(1.15) rotate(6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-95%) translateY(14px) scaleX(0.6) rotate(10deg);
+  }
+}
+
+@keyframes mc-win-title-slam {
+  0% {
+    opacity: 0;
+    transform: scale(0.32) translateY(30px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.14) translateY(-6px);
+  }
+  78% {
+    transform: scale(0.96) translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes mc-coin-fountain {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.55) rotate(0deg);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(calc(var(--mc-dx, 0px) * 0.35), var(--mc-peak-y, -135px), 0) scale(1.05) rotate(140deg);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--mc-dx, 0px), var(--mc-end-y, 320px), 0) scale(0.9) rotate(580deg);
+  }
+}
+
+@keyframes mc-respin-zap {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scaleX(0.94) scaleY(0.92);
+  }
+  25%, 65% {
+    opacity: 1;
+    transform: scaleX(1.06) scaleY(1.08);
+  }
+  45% {
+    opacity: 0.72;
+    transform: scaleX(0.98) scaleY(1);
+  }
+}
+
+.animate-mc-gem-sparkle {
+  animation: mc-gem-sparkle 1.85s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-mc-float-win {
+  animation: mc-float-win-num 1.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-mc-comet-sweep {
+  animation: mc-comet-sweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-mc-win-slam {
+  animation: mc-win-title-slam 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-mc-coin-fountain {
+  animation: mc-coin-fountain var(--mc-dur, 1.65s) cubic-bezier(0.2, 0.7, 0.35, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-mc-respin-zap {
+  animation: mc-respin-zap 0.38s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 /* Hide scrollbars on horizontal category strip while keeping touch scroll smooth */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

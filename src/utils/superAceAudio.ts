@@ -7,6 +7,8 @@ const SUPER_ACE_CARD_LAND_WAV = '/assets/audio/super_ace_card_land.wav';
 
 let saAudioCtx: AudioContext | null = null;
 let musicMasterGain: GainNode | null = null;
+let musicAnalyser: AnalyserNode | null = null;
+let musicFreqBins: Uint8Array<ArrayBuffer> | null = null;
 let sfxMasterGain: GainNode | null = null;
 let sfxEchoInput: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
@@ -39,7 +41,12 @@ function ensureAudioContext(): AudioContext | null {
 
       musicMasterGain = saAudioCtx.createGain();
       musicMasterGain.gain.value = isMusicMuted ? 0 : BGM_BASE_GAIN;
-      musicMasterGain.connect(saAudioCtx.destination);
+      musicAnalyser = saAudioCtx.createAnalyser();
+      musicAnalyser.fftSize = 64;
+      musicAnalyser.smoothingTimeConstant = 0.72;
+      musicFreqBins = new Uint8Array(new ArrayBuffer(musicAnalyser.frequencyBinCount));
+      musicMasterGain.connect(musicAnalyser);
+      musicAnalyser.connect(saAudioCtx.destination);
 
       sfxMasterGain = saAudioCtx.createGain();
       sfxMasterGain.gain.value = isSfxMuted ? 0 : 0.72;
@@ -187,6 +194,22 @@ export function startSuperAceMusic(): void {
 export function stopSuperAceMusic(_resetTime = true): void {
   isMusicDesired = false;
   stopCurrentBgmSource();
+}
+
+/** Real-time 0..1 bass/mid beat energy from the live Super Ace BGM loop */
+export function getSuperAceMusicEnergy(): number {
+  if (!musicAnalyser || !musicFreqBins || !activeBgmSource || isMusicMuted) return 0;
+  try {
+    musicAnalyser.getByteFrequencyData(musicFreqBins);
+    let sum = 0;
+    const count = Math.min(10, musicFreqBins.length);
+    for (let i = 0; i < count; i++) {
+      sum += musicFreqBins[i];
+    }
+    return Math.min(1, sum / (count * 185));
+  } catch {
+    return 0;
+  }
 }
 
 export function setSuperAceAudioState(
